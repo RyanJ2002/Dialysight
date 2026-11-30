@@ -29,6 +29,7 @@ from typing import Iterator, Optional
 from .fusion import ConsensusFusion, FusionConfig, FusionResult, Reliability
 from .inference.base import FrameObservation, make_backend
 from .sink import BedStatus, EventSink, StatusReporter, event_payload, make_sink
+from .temporal.cause import DEFAULT_DARK_LUMA, classify, frame_luma, histogram
 from .temporal.color import BleedingMonitor, ColorConfig
 from .temporal.fast_channel import FastChannel, FastChannelConfig
 from .temporal.features import (
@@ -84,6 +85,7 @@ class FrameResult:
     color: dict[str, float] = field(default_factory=dict) # 滲血訊號
     fusion: Optional[FusionResult] = None                 # 融合結果
     fast_verifying: bool = False        # 快通道正在驗證位移是否站得住（UI 顯示用）
+    cause: str = ""                     # 不可信的原因代碼，見 temporal/cause.py
 
     @property
     def any_event(self) -> Optional[Event]:
@@ -206,6 +208,12 @@ class Pipeline:
         self._t_start: Optional[float] = None
         self._t_last: float = 0.0
         self._emitted = 0
+
+        # 不可信原因的統計。cc 是新增的 config 區塊，省略時用預設值。
+        cc = cfg.get("cause") or {}
+        self._dark_luma = float(cc.get("dark_luma", DEFAULT_DARK_LUMA))
+        self._luma_stride = int(cc.get("luma_stride", 8))
+        self._causes: list[str] = []
         self._finalized = False
         self._open_at_end = False
         self._prev_state: State = State.NORMAL
@@ -282,6 +290,23 @@ class Pipeline:
 
         event = self.machine.update(obs.timestamp, value)
 
+        # -- 不可信的原因 ------------------------------------------------
+        # ★ 只在這一格已經被判定為不可信時才算 —— 兩個理由：
+        #   1. 可信的格數不需要原因，算了也沒人看
+        #   2. 亮度要讀影格，而主機端已經是瓶頸（約 82% 的時間在 Python）
+        #      逐格算亮度付不起，只在需要時付。
+        #
+        # 這段**不會**改變上面任何判定。cause 是註解，不是決策 ——
+        # 它拿不到 state、event 或 reliability 的寫入權。
+        cause = ""
+        if fusion_result is not None and not fusion_result.usable:
+            cause = classify(
+                obs.meta,
+                frame_luma(obs.raw_frame, self._luma_stride),
+                self._dark_luma,
+            )
+            self._causes.append(cause)
+
         state = getattr(self.machine, "state", State.NORMAL)
         result = FrameResult(
             obs=obs, features=feats, deviations=dev,
@@ -295,6 +320,7 @@ class Pipeline:
             color=color,
             fusion=fusion_result,
             fast_verifying=self.fast is not None and self.fast.is_verifying,
+            cause=cause,
         )
         self._emit(result)
         return result
@@ -320,6 +346,9 @@ class Pipeline:
             extra = {}
             if r.fusion is not None:
                 extra = r.fusion.to_payload()
+            if r.cause:
+                # 扁平字串，validate_payload() 不會擋
+                extra["cause"] = r.cause
             self.sink.emit(event_payload(ev, self.bed_id, self.session_id, extra))
             self._emitted += 1
 
@@ -408,6 +437,11 @@ class Pipeline:
                 }
                 for e in sorted(slow_events + fast_events, key=lambda x: x.start_time)
             ],
+            # ★ 不可信格數的原因分布 —— 這個數字決定 CLIP 要不要做。
+            #   occluded_unclassified 佔比低 → 現有訊號就夠，CLIP 不值得做，
+            #   而且這張表本身就是「已評估過」的證據。
+            #   占比高 → CLIP 的價值有數據支撐，不是臆測。
+            "cause_histogram": histogram(self._causes),
             "filter": self.filter.report(),
             "baseline": {
                 "ready": self.baseline.is_ready,

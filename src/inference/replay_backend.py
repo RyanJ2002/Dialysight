@@ -19,6 +19,30 @@ import numpy as np
 from .base import FrameObservation, InferenceBackend, Keypoint
 
 
+def _meta(rec: dict | None) -> dict:
+    """還原 dump 當下的選人結果。
+
+    選人發生在 dump 的時候，JSON 裡只剩選中那個人的關鍵點 ——
+    所以「畫面上有幾個人」必須從檔案讀回來，重算不出來。
+
+    舊的 dump 沒有 `subject` 欄位，這時候**不要補預設值**：
+    回傳只有 backend 的 meta，原因分類器會給 unknown。
+    沒有資料不等於沒有人。
+    """
+    m = {"backend": "replay"}
+    s = (rec or {}).get("subject")
+    if isinstance(s, (list, tuple)) and len(s) >= 2:
+        m.update({
+            "n_detected": int(s[0]),
+            "n_passed": int(s[1]),
+            "subject_found": int(s[1]) > 0,
+            "n_out_of_roi": int(s[2]) if len(s) > 2 else 0,
+            "n_not_lying": int(s[3]) if len(s) > 3 else 0,
+            "subject_filter": bool(s[4]) if len(s) > 4 else False,
+        })
+    return m
+
+
 class ReplayBackend(InferenceBackend):
     def __init__(self, cfg: dict):
         path = Path(cfg["inference"]["keypoints_json"])
@@ -41,7 +65,7 @@ class ReplayBackend(InferenceBackend):
             timestamp=timestamp,
             keypoints=kps,
             raw_frame=frame,
-            meta={"backend": "replay"},
+            meta=_meta(rec),
         )
 
     def stream(self, source=None):
@@ -64,7 +88,7 @@ class ReplayBackend(InferenceBackend):
                     timestamp=rec["timestamp"],
                     keypoints=[Keypoint(*k) for k in rec["keypoints"]],
                     raw_frame=frame,
-                    meta={"backend": "replay"},
+                    meta=_meta(rec),
                 )
         finally:
             if cap is not None:

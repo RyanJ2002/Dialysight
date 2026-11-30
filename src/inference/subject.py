@@ -217,6 +217,71 @@ def select_patient(
 
 
 # --------------------------------------------------------------------------
+# 後端共用的接線 —— ★ 兩個後端必須走同一條，否則 cause 會因後端而異
+# --------------------------------------------------------------------------
+
+def config_from(cfg: Optional[dict]) -> Optional[SubjectConfig]:
+    """從整份 config 的 `subject` 區塊建 SubjectConfig。
+
+    `enabled` 不是 true 就回 None —— 代表不做病人判別，維持原本「取面積最大」
+    的行為。預設關閉是刻意的：啟用會改變選到的人，進而改變關鍵點與事件，
+    讓既有的等價驗證與 Stage I 數字失效。那要當成一次獨立、可量測的變更。
+    """
+    sc = (cfg or {}).get("subject") or {}
+    if not sc.get("enabled", False):
+        return None
+    roi_d = sc.get("roi") or {}
+    roi = BedROI(**{k: float(v) for k, v in roi_d.items()}) if roi_d else BedROI()
+    return SubjectConfig(
+        roi=roi,
+        require_lying=bool(sc.get("require_lying", True)),
+        max_torso_angle_deg=float(sc.get("max_torso_angle_deg", 45.0)),
+        min_torso_keypoints=int(sc.get("min_torso_keypoints", 3)),
+    )
+
+
+def select_with_meta(
+    people: Sequence[Sequence[Keypoint]],
+    cfg: Optional[SubjectConfig],
+    fallback_index: Optional[int] = None,
+) -> tuple[Optional[int], dict]:
+    """選出病人，並產生要塞進 `FrameObservation.meta` 的扁平欄位。
+
+    ★ 兩個後端都呼叫這一支，所以 `cause` 不可能因後端而異 ——
+      這是結構上的保證，不是「我們小心寫了兩份一樣的邏輯」。
+
+    cfg 為 None（判別未啟用）時沿用呼叫端自己的規則（fallback_index），
+    但仍然回報偵測到幾個人 —— 那是純觀測，不改變任何行為，
+    而且 `no_person` 與 `other_person_present` 兩個原因只需要這個數字。
+
+    回傳的 meta 只有純量（`validate_payload()` 擋巢狀結構）。
+    """
+    n = len(people)
+    if cfg is None:
+        idx = fallback_index if n > 0 else None
+        return idx, {
+            "n_detected": n,
+            "n_passed": n,            # 沒有判別 → 偵測到的都算通過
+            "subject_found": idx is not None,
+            "subject_filter": False,  # 判別沒啟用，person_not_patient 判不出來
+            "n_out_of_roi": 0,
+            "n_not_lying": 0,
+        }
+
+    _, info = select_patient(people, cfg)
+    idx = info.get("selected")
+    rej = info.get("rejected", [])
+    return idx, {
+        "n_detected": info["n_detected"],
+        "n_passed": info["n_passed"],
+        "subject_found": idx is not None,
+        "subject_filter": True,
+        "n_out_of_roi": sum(1 for r in rej if not r["in_roi"]),
+        "n_not_lying": sum(1 for r in rej if r["in_roi"] and not r["is_lying"]),
+    }
+
+
+# --------------------------------------------------------------------------
 
 class SubjectSelector:
     """有狀態的選擇器，額外提供統計。

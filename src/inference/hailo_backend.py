@@ -68,6 +68,7 @@ from pathlib import Path
 import numpy as np
 
 from .base import NUM_KEYPOINTS, FrameObservation, InferenceBackend, Keypoint
+from .subject import config_from, select_with_meta
 
 PAD_VALUE = 114          # 與 ultralytics letterbox 相同
 REG_MAX = 16             # DFL bin 數
@@ -140,6 +141,8 @@ class HailoBackend(InferenceBackend):
         self.conf = float(ic.get("conf", 0.25))
         self.iou = float(ic.get("iou", IOU_THRESHOLD))
         self._hef_path = hef_path
+        # None = 不做病人判別，沿用「取面積最大」。見 config 的 subject.enabled。
+        self.subject_cfg = config_from(cfg)
         self._closed = False
 
         # 輸出形態。auto 時在第一格量出來（見 _detect_format），之後沿用。
@@ -406,22 +409,32 @@ class HailoBackend(InferenceBackend):
 
         s, pad_x, pad_y = self._letterbox(frame)
         outputs = self._forward()
-        people = self._decode(outputs, self.conf)
+        decoded = self._decode(outputs, self.conf)
 
         elapsed_ms = (time.perf_counter() - t0) * 1000.0
 
-        keypoints = [Keypoint(0.0, 0.0, 0.0) for _ in range(NUM_KEYPOINTS)]
-        if people:
-            _, kp_xy, kp_conf = max(people, key=lambda p: p[0])   # 面積最大
+        # 先把每個人都還原並正規化 —— 病人判別的 ROI 是 0~1 座標，
+        # 所以不能只處理選中的那一個（與 UltralyticsBackend 同一個理由）。
+        people: list[list[Keypoint]] = []
+        for _, kp_xy, kp_conf in decoded:
+            one = [Keypoint(0.0, 0.0, 0.0) for _ in range(NUM_KEYPOINTS)]
             for i in range(NUM_KEYPOINTS):
                 c = float(kp_conf[i])
                 if c <= 0.0:
                     continue                      # 缺失點留 confidence=0.0
-                keypoints[i] = Keypoint(
+                one[i] = Keypoint(
                     x=(float(kp_xy[i][0]) - pad_x) / s / w,       # → 原圖 → 0~1
                     y=(float(kp_xy[i][1]) - pad_y) / s / h,
                     confidence=c,
                 )
+            people.append(one)
+
+        # 判別未啟用時的規則與原本完全相同：取 bbox 面積最大者
+        fallback = (int(np.argmax([d[0] for d in decoded])) if decoded else None)
+        idx, smeta = select_with_meta(people, self.subject_cfg, fallback)
+
+        keypoints = (people[idx] if idx is not None
+                     else [Keypoint(0.0, 0.0, 0.0) for _ in range(NUM_KEYPOINTS)])
 
         return FrameObservation(
             frame_idx=frame_idx,
@@ -429,9 +442,10 @@ class HailoBackend(InferenceBackend):
             keypoints=keypoints,
             raw_frame=frame,
             meta={"backend": "hailo", "infer_ms": round(elapsed_ms, 2),
-                  "hef": self._hef_path.name, "people": len(people),
+                  "hef": self._hef_path.name, "people": len(decoded),
                   "cls_sigmoid": self._cls_needs_sigmoid,
-                  "dfl_softmax": self._dfl_needs_softmax},
+                  "dfl_softmax": self._dfl_needs_softmax,
+                  **smeta},
         )
 
     def close(self) -> None:

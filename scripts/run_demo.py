@@ -68,9 +68,20 @@ def main() -> None:
                     help="強制使用單閾值狀態機（對照組）")
     ap.add_argument("--no-sink", action="store_true",
                     help="不要寫事件檔／不送護理站")
+    # 沒有這兩個參數的話，唯一用 UGen300 的方法是去改 config/default.yaml ——
+    # 而那份 config 預設 ultralytics，所以 demo 會安靜地跑在 CPU 上。
+    ap.add_argument("--backend", choices=["ultralytics", "hailo", "replay"],
+                    default=None, help="覆寫 config 的 inference.backend")
+    ap.add_argument("--hef", default=None,
+                    help="搭配 --backend hailo，指定 HEF 路徑")
     args = ap.parse_args()
 
     cfg = yaml.safe_load(Path(args.config).read_text(encoding="utf-8"))
+    if args.backend:
+        cfg["inference"]["backend"] = args.backend
+    if args.hef:
+        cfg["inference"]["hef"] = args.hef
+    print(f"後端：{cfg['inference']['backend']}", flush=True)
 
     layout = layout_from_config(cfg)
     renderer = DemoRenderer(

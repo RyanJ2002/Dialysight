@@ -266,10 +266,37 @@ def main() -> None:
     print("=" * 64)
     print("CPU / Hailo 等價驗證")
     print("=" * 64)
+    pa, pb = a.get("provenance") or {}, b.get("provenance") or {}
+
+    def who(p):
+        if not p:
+            return "（未記錄 —— 舊版 dump_keypoints 產生的）"
+        return (f"{p.get('backend')} · {p.get('model')} · "
+                f"conf {p.get('conf')}")
+
     print(f"CPU    {cpu_p}   {len(a['frames'])} frames")
+    print(f"       {who(pa)}")
     print(f"Hailo  {hailo_p}   {len(b['frames'])} frames")
+    print(f"       {who(pb)}")
     print(f"影片   {a.get('video_path')}  {fps:.2f} fps"
           f"{f'  {dims[0]}x{dims[1]}' if dims else '  (解析度未知)'}")
+
+    # ★ 這份報告的整個結論是「換後端之後事件一樣」。
+    #   兩份 dump 如果來自同一個後端，那句話就什麼都沒證明 ——
+    #   而且數字會非常漂亮（因為根本是同一條路徑），看起來像成功。
+    if pa and pb and pa.get("backend") == pb.get("backend"):
+        print(f"\n⚠️⚠️  兩份 dump 都是 {pa.get('backend')} 產生的。")
+        print("      這樣比不出「換硬體有沒有改變結果」——"
+              "下面的數字會很好看，但不支持那個結論。")
+        print("      重跑其中一份：dump_keypoints.py --backend hailo")
+    elif not pa or not pb:
+        print("\n⚠️  至少一份 dump 沒有記錄後端（舊版產生的）。")
+        print("     無法確認這真的是 CPU 對 Hailo。建議重新 dump。")
+
+    if pa.get("subject_filter") != pb.get("subject_filter"):
+        print(f"\n⚠️  兩份的病人判別設定不同"
+              f"（{pa.get('subject_filter')} vs {pb.get('subject_filter')}）。"
+              "差異會混進量化誤差裡，分不開。")
 
     if len(a["frames"]) != len(b["frames"]):
         print("\n⚠️  影格數不同。兩邊必須餵同一支影片的同一段，"

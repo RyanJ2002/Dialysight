@@ -69,26 +69,58 @@ def main() -> None:
           + (f"  {total} 格" if total else ""), flush=True)
 
     frames = []
+    provenance: dict = {}
     with make_backend(cfg) as backend:
         for obs in backend.stream(args.video):
-            frames.append({
+            # ★ 記下這份 dump 是誰產生的。
+            #
+            #   沒有這段，檔案本身看不出是 CPU 還是 Hailo 跑的 ——
+            #   而等價驗證的整個結論是「兩個後端產出同一批事件」。
+            #   其中一份搞錯後端的話，比較會安靜地變成「CPU 對 CPU」，
+            #   沒有任何東西會提醒你。
+            if not provenance:
+                provenance = {
+                    "backend": obs.meta.get("backend"),
+                    "model": cfg["inference"].get(
+                        "hef" if obs.meta.get("backend") == "hailo" else "model"),
+                    "conf": cfg["inference"].get("conf"),
+                    "subject_filter": bool(obs.meta.get("subject_filter", False)),
+                }
+                for k in ("cls_sigmoid", "dfl_softmax"):
+                    if obs.meta.get(k) is not None:
+                        provenance[k] = obs.meta[k]
+            rec = {
                 "frame_idx": obs.frame_idx,
                 "timestamp": round(obs.timestamp, 4),
                 "keypoints": [
                     [round(k.x, 5), round(k.y, 5), round(k.confidence, 4)]
                     for k in obs.keypoints
                 ],
-            })
+            }
+            # 選人的結果要跟著存，不然 replay 重跑時原因分類器拿不到資訊
+            # （選人發生在 dump 當下，JSON 裡只剩選中那個人的關鍵點）。
+            # 三個整數加一個布林，體積可忽略。舊的 dump 沒有這個欄位 →
+            # cause 會回 unknown，而不是誤判成「沒有人」。
+            if obs.meta.get("n_detected") is not None:
+                rec["subject"] = [int(obs.meta["n_detected"]),
+                                  int(obs.meta["n_passed"]),
+                                  int(obs.meta.get("n_out_of_roi", 0)),
+                                  int(obs.meta.get("n_not_lying", 0)),
+                                  bool(obs.meta.get("subject_filter", False))]
+            frames.append(rec)
             if obs.frame_idx % 100 == 0:
                 pct = f" ({obs.frame_idx*100//total}%)" if total else ""
                 print(f"  {obs.frame_idx} frames...{pct}", flush=True)
 
     out_path.write_text(
-        json.dumps({"video_path": args.video, "fps": fps, "frames": frames},
+        json.dumps({"video_path": args.video, "fps": fps,
+                    "provenance": provenance, "frames": frames},
                    ensure_ascii=False),
         encoding="utf-8",
     )
     print(f"✓ {len(frames)} frames → {args.out}")
+    print(f"  產生者：{provenance.get('backend')} · "
+          f"{provenance.get('model')} · conf {provenance.get('conf')}")
 
 
 if __name__ == "__main__":

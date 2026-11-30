@@ -714,6 +714,76 @@ def test_cause() -> bool:
 
 # --------------------------------------------------------------------------
 
+def test_subject_wiring() -> bool:
+    section("14. 病人判別的接線 ★ 預設關閉，不改既有行為")
+    from src.inference.base import NUM_KEYPOINTS, KP, Keypoint
+    from src.inference.replay_backend import _meta
+    from src.inference.subject import config_from, select_with_meta
+    from src.temporal import cause as K
+
+    def person(sx, sy, hx, hy):
+        k = [Keypoint(0.0, 0.0, 0.0) for _ in range(NUM_KEYPOINTS)]
+        k[int(KP.LEFT_SHOULDER)] = Keypoint(sx - .03, sy, .9)
+        k[int(KP.RIGHT_SHOULDER)] = Keypoint(sx + .03, sy, .9)
+        k[int(KP.LEFT_HIP)] = Keypoint(hx - .03, hy, .9)
+        k[int(KP.RIGHT_HIP)] = Keypoint(hx + .03, hy, .9)
+        return k
+
+    patient = person(.30, .52, .60, .55)        # 橫躺在床區內
+    nurse = person(.90, .25, .90, .62)          # 站立，床區外
+
+    roi_cfg = {"subject": {"enabled": True,
+                           "roi": {"x_min": .15, "y_min": .35,
+                                   "x_max": .85, "y_max": .75},
+                           "require_lying": True,
+                           "max_torso_angle_deg": 45.0}}
+
+    record("預設（沒有 enabled）→ 不啟用", config_from({"subject": {}}) is None
+           and config_from({}) is None and config_from(None) is None,
+           "維持原本「取面積最大」")
+    record("enabled: true → 讀得到 ROI",
+           config_from(roi_cfg) is not None
+           and config_from(roi_cfg).roi.x_min == .15, "0.15–0.85 / 0.35–0.75")
+
+    # ★ 不啟用時必須原樣交回呼叫端的規則 —— 這就是「不改既有行為」的保證
+    idx, m = select_with_meta([nurse, patient], None, fallback_index=0)
+    record("不啟用時沿用呼叫端選的人 ★", idx == 0,
+           "fallback_index 原樣回傳，所以兩個後端的選人規則不變")
+    record("不啟用時仍回報人數", m["n_detected"] == 2 and not m["subject_filter"],
+           "純觀測。no_person 與 other_person 兩個原因只需要這個數字")
+
+    # 啟用後行為「會」改變 —— 這正是要掛開關的理由
+    idx_on, m_on = select_with_meta([nurse, patient], config_from(roi_cfg), 0)
+    record("啟用後站著的護理師不會被選成病人 ★", idx_on == 1,
+           f"不啟用選 0（護理師），啟用選 {idx_on}（病人）")
+    record("啟用後回報被擋下的原因", m_on["n_out_of_roi"] == 1
+           and m_on["n_passed"] == 1, f"床區外 {m_on['n_out_of_roi']} 人")
+
+    # ★ 兩條路徑的欄位必須完全一樣，否則 cause 會因設定或後端而異
+    record("兩條路徑的 meta 欄位一致 ★", set(m) == set(m_on),
+           " ".join(sorted(m)))
+
+    # 空畫面
+    idx_e, m_e = select_with_meta([], None, None)
+    record("沒有人時不硬選", idx_e is None and m_e["n_detected"] == 0,
+           f"cause → {K.label(K.classify(m_e))}")
+
+    # replay：舊的 dump 沒有 subject 欄位，不可以補預設值
+    old = _meta({"frame_idx": 0, "keypoints": []})
+    new = _meta({"frame_idx": 0, "keypoints": [], "subject": [2, 1, 1, 0, True]})
+    record("舊 dump → 原因未知，不誤判成離床 ★",
+           K.classify(old) == K.UNKNOWN,
+           "沒有資料不等於沒有人")
+    record("新 dump → 還原選人結果",
+           new["n_detected"] == 2 and new["subject_filter"] is True
+           and K.classify(new, 180.0) == K.OTHER_PERSON,
+           f"cause → {K.label(K.classify(new, 180.0))}")
+
+    return all(m == PASS for m, _, _ in results[-10:])
+
+
+# --------------------------------------------------------------------------
+
 def main() -> None:
     print("=" * 62)
     print("  DialySight 自我測試 — 不需要影片，不需要硬體")
@@ -723,7 +793,8 @@ def main() -> None:
     checks = [test_imports, test_window, test_state_machine,
               test_fast_channel, test_fusion, test_subject,
               test_color, test_sink, test_pipeline_end_to_end,
-              test_render, test_report, test_records, test_cause]
+              test_render, test_report, test_records, test_cause,
+              test_subject_wiring]
     all_ok = True
     for fn in checks:
         try:

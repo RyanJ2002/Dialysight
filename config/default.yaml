@@ -18,6 +18,16 @@ inference:
 
 subject:
   # 受試者選擇：多人畫面中認出病人
+  #
+  # ⚠️ 預設 false，而且是刻意的。
+  #    subject.py 寫好也測過（selftest 第 6 組），但一直沒有接進後端 ——
+  #    現在接上了，然而啟用會改變「選到哪個人」，進而改變關鍵點與事件，
+  #    讓等價驗證（CPU/Hailo 3 對 3）與 Stage I 的 30→3 全部失效。
+  #    那要當成一次獨立、量測過的變更，不是順手打開。
+  #
+  #    關閉時：取 bbox 面積最大者（原本的行為）
+  #    開啟時：ROI + 躺姿判別，站著的護理師不會被誤選成病人
+  enabled: false
   # ⚠️ roi 需要用 scripts/calibrate_roi.py 在正式素材上標定一次
   #    攝影機一動就要重標
   roi:
@@ -111,6 +121,19 @@ fusion:
   # signals:
   #   - {feature: arm_displacement, weight: 1.0, t_lo: 0.10, t_hi: 0.25,
   #      gate: keypoint_visibility, gate_floor: 0.35}
+
+cause:
+  # 不可信時的「原因」分類。見 src/temporal/cause.py
+  #
+  # ★ 這一層只做註解，不做判定 —— 它改不了 UNRELIABLE 的結果，
+  #   所以既有的等價驗證與 Stage I 數字不受影響。
+  #   只在已經判定不可信的那幾格才計算（亮度要讀影格，逐格算付不起）。
+  #
+  # ⚠️ dark_luma 是暫定值，**尚未標定**。
+  #    要用 clip4（關燈版素材）實測之後才算有依據 ——
+  #    在那之前 low_light 這一類的數字不要引用進簡報。
+  dark_luma: 40.0      # 平均亮度（0–255）低於此值判定為光線不足
+  luma_stride: 8       # 亮度取樣間隔，成本約為全圖的 1/64
 
 sink:
   # 事件輸出。★ 這一層讓「影像不出床邊」變成程式碼強制的規則
