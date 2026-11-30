@@ -22,6 +22,14 @@ import tempfile
 import time
 from pathlib import Path
 
+# Windows 的繁中主控台預設 cp950，而這支腳本會印 ✓ ✗ ★ 之類的符號。
+# 輸出被 pipe 或重導向時 Python 改用系統編碼 → UnicodeEncodeError，
+# 而且只在被別的程式接走時才炸，直接在主控台跑看不出來。
+try:
+    sys.stdout.reconfigure(encoding="utf-8")
+except Exception:
+    pass
+
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 PASS, FAIL, SKIP = "✓", "✗", "–"
@@ -784,6 +792,118 @@ def test_subject_wiring() -> bool:
 
 # --------------------------------------------------------------------------
 
+def test_arm_vector() -> bool:
+    section("15. 手臂偏離量的二維化 ★ 長度對繞肩旋轉是盲的")
+
+    import math
+
+    from src.inference.base import NUM_KEYPOINTS, KP, Keypoint  # noqa: F401
+    from src.pipeline import Pipeline
+
+    # 這一節存在的理由（2026-11-30）：
+    #
+    #   arm_displacement 原本回傳「手腕相對肩膀的向量長度」。減掉肩膀是對的
+    #   （病人整個下滑不會誤判），但接著取長度就把方向丟掉了 —— 手臂繞著
+    #   肩膀擺動時距離不變，特徵完全不動。
+    #
+    #   補拍的 clip1「手臂緩慢外移」就是這樣漏掉的：手腕絕對位移 0.225，
+    #   長度偏離只有 0.0775（門檻的 52%），整支片 0 告警，連超敏感的
+    #   對照組也是 0。那支片是為了驗證核心主張才拍的。
+    #
+    #   前面 88 個測試全部通過 —— 因為它們的假手腕都是沿直線平移，
+    #   那種運動長度看得到。下面三個案例把這個盲點釘住。
+
+    fps = 10.0
+    R = 0.125                      # 手腕到肩膀的距離，取 clip1 量到的基準值
+    SX, SY = 0.42, 0.52            # 右肩位置
+
+    def build(mode: str, *, sweep_deg: float = 0.0, radial: float = 0.0,
+              slide: float = 0.0):
+        """造一段 90 秒序列並跑完整管線，回傳告警數。
+
+        sweep_deg  繞肩旋轉的角度（半徑不變）→ 長度版看不到
+        radial     沿基準方向外移的距離（角度不變）→ 兩版都看得到
+        slide      整個人（肩＋腕一起）平移 → 兩版都該忽略
+        """
+        frames = []
+        for i in range(900):
+            t = i / fps
+            # 前 40 秒安靜建基準，之後 30 秒漸進變化
+            p = 0.0 if t < 40.0 else min(1.0, (t - 40.0) / 30.0)
+            a = math.radians(sweep_deg * p)
+            r = R + radial * p
+            off = slide * p
+            k = [[0.0, 0.0, 0.0] for _ in range(NUM_KEYPOINTS)]
+            k[int(KP.RIGHT_SHOULDER)] = [SX + off, SY, 0.9]
+            k[int(KP.RIGHT_WRIST)] = [SX + off + r * math.cos(a),
+                                      SY + r * math.sin(a), 0.9]
+            k[int(KP.LEFT_SHOULDER)] = [SX + off, SY - 0.06, 0.9]
+            k[int(KP.LEFT_HIP)] = [SX + off + 0.30, SY - 0.06, 0.9]
+            k[int(KP.RIGHT_HIP)] = [SX + off + 0.30, SY, 0.9]
+            k[int(KP.RIGHT_ELBOW)] = [SX + off + r * 0.5 * math.cos(a),
+                                      SY + r * 0.5 * math.sin(a), 0.9]
+            frames.append({"frame_idx": i, "timestamp": t, "keypoints": k})
+
+        with tempfile.TemporaryDirectory() as d:
+            kp = Path(d) / "kp.json"
+            kp.write_text(json.dumps({"fps": fps, "frames": frames}),
+                          encoding="utf-8")
+            cfg = {
+                "inference": {"backend": "replay", "keypoints_json": str(kp)},
+                "filter": {"min_confidence": 0.5, "min_visibility_ratio": 0.0},
+                "features": {"wrist_side": "right", "arm_mode": mode,
+                             "enabled": ["arm_displacement", "torso_angle"]},
+                "baseline": {"duration_s": 20.0, "min_valid_frames": 50},
+                "smooth": {"default": {"method": "median", "window": 7}},
+                "windows": {"short": 5.0, "medium": 60.0, "long": 900.0},
+                "state_machine": {"enter_threshold": 0.08,
+                                  "exit_threshold": 0.05, "t_enter": 1.0,
+                                  "t_confirm": 5.0, "t_exit": 3.0,
+                                  "cooldown": 30.0},
+                "fast_channel": {"enabled": True},
+                "fusion": {"enabled": True, "drive_state_machine": False},
+                "color": {"enabled": False},
+            }
+            pipe = Pipeline(cfg, enable_sink=False, fps_hint=fps)
+            try:
+                peak = 0.0
+                for r_ in pipe.run(None):
+                    v = r_.deviations.get("arm_displacement", float("nan"))
+                    if v == v:
+                        peak = max(peak, v)
+                return pipe.summary()["alerts"], peak
+            finally:
+                pipe.close()
+
+    # ---- 案例 1：純旋轉。弦長 2·R·sin(30°) = 0.125，遠超門檻 0.08 -------
+    a_len, p_len = build("length", sweep_deg=60.0)
+    a_vec, p_vec = build("vector", sweep_deg=60.0)
+    record("繞肩旋轉 60°：長度版量到 0 ★ 這就是 clip1 漏掉的原因",
+           a_len == 0 and p_len < 1e-6,
+           f"半徑不變 → 偏離量恆為 {p_len:.5f}，告警 {a_len}")
+    record("繞肩旋轉 60°：向量版抓到 ★",
+           a_vec >= 1 and p_vec > 0.10,
+           f"弦長 {2 * R * math.sin(math.radians(30)):.3f} → "
+           f"峰值 {p_vec:.4f}，告警 {a_vec}")
+
+    # ---- 案例 2：純徑向外移。向量版不可以把原本看得到的弄丟 -------------
+    a_len2, p_len2 = build("length", radial=0.12)
+    a_vec2, p_vec2 = build("vector", radial=0.12)
+    record("純徑向外移：兩版都抓到 ★ 二維化沒有弄丟原本的能力",
+           a_len2 >= 1 and a_vec2 >= 1,
+           f"長度峰值 {p_len2:.4f}／向量峰值 {p_vec2:.4f}")
+
+    # ---- 案例 3：整個人平移。相對肩膀的設計就是為了這個 -----------------
+    a_len3, p_len3 = build("length", slide=0.25)
+    a_vec3, p_vec3 = build("vector", slide=0.25)
+    record("整個人下滑 0.25：兩版都忽略 ★ 相對肩膀的好處保留住了",
+           a_len3 == 0 and a_vec3 == 0 and p_vec3 < 0.01,
+           f"肩腕一起動 → 向量峰值 {p_vec3:.5f}，告警 {a_len3}/{a_vec3}")
+
+    return (a_len == 0 and a_vec >= 1 and a_len2 >= 1 and a_vec2 >= 1
+            and a_len3 == 0 and a_vec3 == 0)
+
+
 def main() -> None:
     print("=" * 62)
     print("  DialySight 自我測試 — 不需要影片，不需要硬體")
@@ -794,7 +914,7 @@ def main() -> None:
               test_fast_channel, test_fusion, test_subject,
               test_color, test_sink, test_pipeline_end_to_end,
               test_render, test_report, test_records, test_cause,
-              test_subject_wiring]
+              test_subject_wiring, test_arm_vector]
     all_ok = True
     for fn in checks:
         try:

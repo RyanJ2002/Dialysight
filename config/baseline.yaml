@@ -19,6 +19,7 @@ features:
   enabled:
     - arm_displacement
     - torso_angle
+  arm_mode: vector          # ★ 必須與實驗組相同，否則兩組吃的訊號不一樣
 
 baseline:
   mode: auto

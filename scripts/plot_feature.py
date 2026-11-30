@@ -50,6 +50,14 @@ from src.temporal.features import FeatureConfig, FeatureExtractor
 from src.temporal.filter import FilterConfig, filter_keypoints
 from src.temporal.smooth import MedianFilter
 
+# Windows 的繁中主控台預設 cp950，而這支腳本會印 ✓ ✗ ★ 之類的符號。
+# 輸出被 pipe 或重導向時 Python 改用系統編碼 → UnicodeEncodeError，
+# 而且只在被別的程式接走時才炸，直接在主控台跑看不出來。
+try:
+    sys.stdout.reconfigure(encoding="utf-8")
+except Exception:
+    pass
+
 # 放行門檻
 VISIBILITY_PASS = 0.80
 STILL_STD_PASS = 0.02

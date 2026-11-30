@@ -222,6 +222,13 @@ class FeatureConfig:
     # 第二階段再開啟：arm_velocity, bed_occupancy, keypoint_visibility
     # Stage II 再開啟：arm_depth_delta
 
+    # arm_displacement 的偏離量怎麼算。見 arm_displacement 的 ⚠️。
+    #   "vector" —— 二維：基準線對 dx/dy 各取中位數，偏離取向量距離。
+    #   "length" —— 一維：只比距離長度。這是 Stage I 的行為，
+    #               保留它純粹是為了能重跑 Stage I 的數字做對照，
+    #               不要用在新的量測上（它對繞肩旋轉是盲的）。
+    arm_mode: str = "vector"
+
 
 def _wrist_index(side: str) -> KP:
     return KP.RIGHT_WRIST if side == "right" else KP.LEFT_WRIST
@@ -236,13 +243,31 @@ def _elbow_index(side: str) -> KP:
 
 
 def arm_displacement(obs: FrameObservation, cfg: FeatureConfig) -> float:
-    """穿刺側手腕的位置（正規化座標下的向量長度）。
+    """穿刺側手腕相對同側肩膀的「距離」（正規化座標）。
 
-    注意這裡回傳的是「當前位置」的純量表示，
-    相對基準的偏離由 BaselineTracker 計算。
+    用「手腕相對同側肩膀」而非手腕的絕對座標 ——
+    這樣病人整個人往下滑時不會誤判成手臂移動。那部分是對的。
 
-    用「手腕相對同側肩膀」的向量，而非手腕的絕對座標 ——
-    這樣病人整個人往下滑時不會誤判成手臂移動。
+    ⚠️ 但這個函式回傳的是那個向量的**長度**，而長度會丟掉方向。
+       手臂繞著肩膀擺動時距離不變，這個數字就不會動。
+       所以它只能當顯示值與速度來源，**不可以**單獨拿來算偏離量
+       —— 偏離量走 arm_dx / arm_dy 兩個分量，見下面。
+
+    這不是理論問題，是量到的（2026-11-30，補拍的五支素材）：
+
+        clip1「手臂緩慢外移」—— 這支就是為了驗證核心主張才拍的 ——
+        手腕絕對位移 0.225，但長度偏離只有 0.0775，門檻 0.15 的 52%。
+        整個系統回報 0 告警，連超敏感的對照組也是 0。
+
+        把運動拆成徑向／切向之後原因很清楚：
+          徑向（長度看得到）     0.1386   往肩膀方向內收
+          切向（長度完全看不到） 0.1180   側向擺動 ← 佔 65%
+        兩者幾何上互相抵消：hypot(0.1246 − 0.1386, 0.1180) = 0.1188，
+        跟基準 0.1246 幾乎一樣。訊號不是被濾掉的，是從沒進來過。
+
+    手臂滑離穿刺位置本質上是個「位移」，位移有方向。
+    「手腕離原本的位置 0.15」有臨床意義；
+    「手腕到肩膀的距離變了 0.15」沒有。
     """
     wrist = obs.kp(_wrist_index(cfg.wrist_side))
     shoulder = obs.kp(_shoulder_index(cfg.wrist_side))
@@ -253,6 +278,31 @@ def arm_displacement(obs: FrameObservation, cfg: FeatureConfig) -> float:
     dx = wrist.x - shoulder.x
     dy = wrist.y - shoulder.y
     return math.hypot(dx, dy)
+
+
+def arm_dx(obs: FrameObservation, cfg: FeatureConfig) -> float:
+    """手腕相對同側肩膀的水平分量。見 arm_displacement 的 ⚠️。
+
+    ★ 這個分量自己沒有意義，不要拿去設閾值。
+      它存在的唯一理由是讓偏離量能在二維算：
+      基準線對 dx、dy 各自取中位數，偏離量取兩者的向量距離。
+      這樣繞肩旋轉就看得到了，而減掉肩膀的好處（整個人下滑不誤判）
+      一併保留 —— 兩個分量都是相對肩膀的。
+    """
+    wrist = obs.kp(_wrist_index(cfg.wrist_side))
+    shoulder = obs.kp(_shoulder_index(cfg.wrist_side))
+    if not (wrist.is_valid and shoulder.is_valid):
+        return NAN
+    return wrist.x - shoulder.x
+
+
+def arm_dy(obs: FrameObservation, cfg: FeatureConfig) -> float:
+    """手腕相對同側肩膀的垂直分量。見 arm_dx。"""
+    wrist = obs.kp(_wrist_index(cfg.wrist_side))
+    shoulder = obs.kp(_shoulder_index(cfg.wrist_side))
+    if not (wrist.is_valid and shoulder.is_valid):
+        return NAN
+    return wrist.y - shoulder.y
 
 
 def torso_angle(obs: FrameObservation, cfg: FeatureConfig) -> float:
@@ -334,8 +384,14 @@ def arm_depth_delta(obs: FrameObservation, cfg: FeatureConfig) -> float:
 # 抽取器
 # --------------------------------------------------------------------------
 
+# arm_displacement 在 arm_mode="vector" 下的兩個分量。
+# 不要放進 config 的 features.enabled —— 由抽取器自己依 arm_mode 加上。
+ARM_COMPONENTS = ("arm_dx", "arm_dy")
+
 EXTRACTORS: dict[str, Callable[[FrameObservation, FeatureConfig], float]] = {
     "arm_displacement": arm_displacement,
+    "arm_dx": arm_dx,
+    "arm_dy": arm_dy,
     "torso_angle": torso_angle,
     "bed_occupancy": bed_occupancy,
     "keypoint_visibility": keypoint_visibility,
@@ -370,7 +426,8 @@ def feature_keypoints(name: str, cfg: FeatureConfig) -> list[KP]:
       這同時讓降權變得精準：被子蓋住手臂時只降 arm_displacement 的權重，
       軀幹角度照常投票，而不是整個系統一起變成不可信。
     """
-    if name in ("arm_displacement", "arm_displacement_velocity", "arm_depth_delta"):
+    if name in ("arm_displacement", "arm_displacement_velocity", "arm_depth_delta",
+                "arm_dx", "arm_dy"):
         return [_shoulder_index(cfg.wrist_side), _wrist_index(cfg.wrist_side)]
     if name in ("torso_angle", "torso_angle_velocity", "bed_occupancy"):
         return [KP.LEFT_SHOULDER, KP.RIGHT_SHOULDER, KP.LEFT_HIP, KP.RIGHT_HIP]
@@ -404,11 +461,22 @@ class FeatureExtractor:
         unknown = set(self.cfg.enabled) - set(EXTRACTORS)
         if unknown:
             raise ValueError(f"未知的特徵名稱：{unknown}。可用：{sorted(EXTRACTORS)}")
+        if self.cfg.arm_mode not in ("vector", "length"):
+            raise ValueError(f"features.arm_mode 只能是 vector 或 length，"
+                             f"收到 {self.cfg.arm_mode!r}")
+        # arm_mode="vector" 時額外抽出兩個分量。
+        # 它們跟著走完平滑與基準線，由 pipeline 在偏離量那層合成回一個純量 ——
+        # 所以不需要第二套基準線機制，狀態機拿到的東西也完全沒變。
+        self._components = (
+            list(ARM_COMPONENTS)
+            if self.cfg.arm_mode == "vector" and "arm_displacement" in self.cfg.enabled
+            else []
+        )
 
     def __call__(self, obs: FrameObservation) -> dict[str, float]:
         return {
             name: EXTRACTORS[name](obs, self.cfg)
-            for name in self.cfg.enabled
+            for name in self.names
         }
 
     def visibilities(self, obs: FrameObservation) -> dict[str, float]:
@@ -425,7 +493,7 @@ class FeatureExtractor:
 
     @property
     def names(self) -> list[str]:
-        return list(self.cfg.enabled)
+        return list(self.cfg.enabled) + self._components
 
 
 class VelocityTracker:

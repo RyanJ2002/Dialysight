@@ -51,6 +51,17 @@ features:
   # 第二階段：bed_occupancy, keypoint_visibility
   # Stage II：arm_depth_delta（需要 scdepthv3）
 
+  # arm_displacement 的偏離量怎麼算。
+  #   vector —— 二維：基準線對手腕相對肩膀的 x/y 各取中位數，
+  #             偏離量取向量距離。繞肩旋轉看得到。
+  #   length —— 一維：只比距離長度。這是 Stage I 的行為。
+  #
+  # ★ 不要改回 length。它對「繞肩旋轉」是結構性的盲 ——
+  #   clip1 的運動有 65% 在切向，length 量到 0.0775（門檻的 52%），
+  #   整支片 0 告警。見 src/temporal/features.py 的 arm_displacement。
+  #   保留 length 只為了能重跑 Stage I 的數字做對照。
+  arm_mode: vector
+
 baseline:
   mode: auto                # auto | manual（待決事項 #4）
   duration_s: 30.0          # ★ 單位是秒，不是影格 —— 換 FPS 不會改變行為

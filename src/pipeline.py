@@ -21,6 +21,7 @@
 
 from __future__ import annotations
 
+import math
 import uuid
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -265,6 +266,24 @@ class Pipeline:
         # 取絕對值 —— 往哪個方向偏離都算異常
         dev = {k: abs(v) if v == v else v
                for k, v in self.baseline.deviation(feats).items()}
+
+        # arm_displacement 的偏離量在二維算（features.arm_mode="vector"）。
+        #
+        # 上面那行 abs() 已經在說「方向不重要、幅度重要」—— 二維合成就是它
+        # 在平面上的正確推廣：基準線對 dx、dy 各自取中位數，偏離量取
+        # 「現在的相對位置」到「基準相對位置」的距離。
+        #
+        # ★ 為什麼不能只比長度：見 features.arm_displacement 的 ⚠️。
+        #   長度對「繞肩旋轉」是盲的，而那正是手臂滑離穿刺位置的樣子。
+        #   clip1 有 65% 的運動在切向，長度版完全量不到。
+        #
+        # 合成完就把分量從 dev 移掉 —— 下游（窗、狀態機、融合、顯示、
+        # sink）看到的鍵值跟改動前完全一樣，不會有東西被這兩個中間量驚到。
+        dx = dev.pop("arm_dx", None)
+        dy = dev.pop("arm_dy", None)
+        if dx is not None and dy is not None:
+            dev["arm_displacement"] = (
+                math.hypot(dx, dy) if dx == dx and dy == dy else NAN)
 
         self.windows.push(obs.timestamp, dev)
 
