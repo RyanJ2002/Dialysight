@@ -62,16 +62,146 @@ Hailo 的 device_pre_post_layers 可以把 sigmoid 編譯進 HEF，在晶片上�
 
 from __future__ import annotations
 
+import gc
+import threading
 import time
 from pathlib import Path
 
 import numpy as np
 
 from .base import NUM_KEYPOINTS, FrameObservation, InferenceBackend, Keypoint
+from .subject import config_from, select_with_meta
 
 PAD_VALUE = 114          # 與 ultralytics letterbox 相同
 REG_MAX = 16             # DFL bin 數
 IOU_THRESHOLD = 0.7      # 與 ultralytics predict 預設一致
+
+
+# --------------------------------------------------------------------------
+# 共享 VDevice
+# --------------------------------------------------------------------------
+#
+# 一張實體卡只能被一個 VDevice 獨占。所以要讓 N 條管線（N 床）共存，
+# 整個行程必須共用同一個 VDevice，再靠 ROUND_ROBIN 排程在多個推論流
+# 之間輪替。引用計數的作用是：最後一條管線結束才真的關掉裝置，
+# 不然第一條 close() 就把卡從其他還在跑的管線底下抽走。
+#
+# 真正的**跨行程**共享是另一件事，需要 VDevice 的 group_id 加上
+# HailoRT 的 multi-process service。那條路用 inference.device_group_id
+# 開啟，但沒有 service 在跑的話仍然會拿到 74。
+_VD_LOCK = threading.Lock()
+_VD_OBJ = None
+_VD_REFS = 0
+
+
+def _make_vdevice(hp, group_id=None):
+    params = hp.VDevice.create_params()
+    if hasattr(hp, "HailoSchedulingAlgorithm"):
+        params.scheduling_algorithm = hp.HailoSchedulingAlgorithm.ROUND_ROBIN
+    if group_id:
+        # 這個欄位在舊版 HailoRT 不存在 —— 設不上就讓它過，
+        # 不要因為一個選用欄位讓整條管線起不來。
+        try:
+            params.group_id = str(group_id)
+        except Exception:
+            print(f"[hailo] 這版 HailoRT 的 VDevice 參數沒有 group_id，"
+                  f"忽略 device_group_id={group_id!r}")
+    return hp.VDevice(params)
+
+
+def _acquire_vdevice(hp, shared: bool = True, group_id=None):
+    """取得 VDevice。shared=True 時整個行程共用一個，並累加引用計數。"""
+    global _VD_OBJ, _VD_REFS
+    if not shared:
+        return _make_vdevice(hp, group_id)
+    with _VD_LOCK:
+        if _VD_OBJ is None:
+            _VD_OBJ = _make_vdevice(hp, group_id)
+            _VD_REFS = 0
+        _VD_REFS += 1
+        return _VD_OBJ
+
+
+def _release_vdevice(dev):
+    """歸還一個引用。回傳非 None 代表「你是最後一個，請把它關掉」。"""
+    global _VD_OBJ, _VD_REFS
+    with _VD_LOCK:
+        if dev is not _VD_OBJ:          # 不是共享的那個，呼叫端自己處理
+            return dev
+        _VD_REFS -= 1
+        if _VD_REFS > 0:
+            return None
+        _VD_OBJ, _VD_REFS = None, 0
+        return dev
+
+
+# 同一個 HEF 在同一個 VDevice 上只配置一次。鍵含 VDevice 的身分，
+# 因為 share_device: false 時會有多個獨立裝置，各自需要自己的配置。
+_MODEL_LOCK = threading.Lock()
+_MODELS: dict = {}          # key -> [infer_model, configured, refs]
+
+
+def _acquire_model(hp, vdevice, hef_path, shared: bool = True):
+    """取得 (infer_model, configured)。shared=True 時同一個 HEF 只配置一次。"""
+    def build():
+        im = vdevice.create_infer_model(str(hef_path))
+        im.set_batch_size(1)
+        # 輸出要 float32，讓 HailoRT 幫忙反量化；輸入維持 uint8。
+        # ★ 這些必須在 configure() 之前設定，所以要放在這裡 ——
+        #   共用配置之後，呼叫端已經沒有機會改格式了。
+        for o in im.outputs:
+            try:
+                o.set_format_type(hp.FormatType.FLOAT32)
+            except Exception:
+                pass
+        try:
+            im.input().set_format_type(hp.FormatType.UINT8)
+        except Exception:
+            pass
+        return im, im.configure()
+
+    if not shared:
+        return build()
+
+    key = (id(vdevice), str(hef_path))
+    with _MODEL_LOCK:
+        ent = _MODELS.get(key)
+        if ent is None:
+            im, cfgd = build()
+            ent = [im, cfgd, 0]
+            _MODELS[key] = ent
+        ent[2] += 1
+        return ent[0], ent[1]
+
+
+def _release_model(configured):
+    """歸還一個引用。回傳非 None 代表「你是最後一個，請把它關掉」。"""
+    if configured is None:
+        return None
+    with _MODEL_LOCK:
+        for key, ent in list(_MODELS.items()):
+            if ent[1] is configured:
+                ent[2] -= 1
+                if ent[2] > 0:
+                    return None
+                _MODELS.pop(key, None)
+                return configured
+    return configured          # 不在共享池裡 —— 呼叫端自己關
+
+
+def _shutdown(obj) -> None:
+    """盡力關掉一個 HailoRT 物件，不在乎它叫什麼方法。"""
+    if obj is None:
+        return
+    for m in ("shutdown", "release", "close"):
+        f = getattr(obj, m, None)
+        if f is None:
+            continue
+        try:
+            f()
+            return
+        except Exception:
+            continue
 
 
 def _sigmoid(x: np.ndarray) -> np.ndarray:
@@ -140,6 +270,10 @@ class HailoBackend(InferenceBackend):
         self.conf = float(ic.get("conf", 0.25))
         self.iou = float(ic.get("iou", IOU_THRESHOLD))
         self._hef_path = hef_path
+        self.cfg_inference = ic          # _setup_infer_model 要讀 share_model
+        self._init_pacing(ic)            # 輸入節流，見 base._init_pacing
+        # None = 不做病人判別，沿用「取面積最大」。見 config 的 subject.enabled。
+        self.subject_cfg = config_from(cfg)
         self._closed = False
 
         # 輸出形態。auto 時在第一格量出來（見 _detect_format），之後沿用。
@@ -150,10 +284,17 @@ class HailoBackend(InferenceBackend):
         self._dfl_needs_softmax: bool | None = (
             None if self._dfl_mode == "auto" else self._dfl_mode == "softmax")
 
-        params = hp.VDevice.create_params()
-        if hasattr(hp, "HailoSchedulingAlgorithm"):
-            params.scheduling_algorithm = hp.HailoSchedulingAlgorithm.ROUND_ROBIN
-        self._vdevice = hp.VDevice(params)
+        # ★ 一張卡要服務多床，就不能一條管線配一個 VDevice。
+        #   HailoRT 把實體裝置的所有權獨占給第一個 VDevice，第二個會拿到
+        #   HAILO_OUT_OF_PHYSICAL_DEVICES(74)「requested: 1, found: 0」。
+        #   量測過：thread 與 process 兩種模式都在第 2 路失敗，所以那不是
+        #   GIL 也不是 IPC 的問題，是我們開裝置的方式不對。
+        #   scheduling_algorithm 一直設著 ROUND_ROBIN —— 那個排程器本來就是
+        #   為了讓一個 VDevice 服務多個推論流，我們從沒給它機會。
+        self._vdevice_shared = bool(ic.get("share_device", True))
+        self._vdevice = _acquire_vdevice(
+            hp, shared=self._vdevice_shared,
+            group_id=ic.get("device_group_id"))
 
         # 輸入緩衝區配置一次就重複用：避免每格重新配置，
         # 也避免暫時陣列被回收後 set_buffer 指到無效記憶體。
@@ -167,21 +308,26 @@ class HailoBackend(InferenceBackend):
     def _setup_infer_model(self, hp, hef_path: Path) -> None:
         """HailoRT 4.17+ 的 InferModel API（本機 5.3.2 走這條）。"""
         self._mode = "infer_model"
-        self._infer_model = self._vdevice.create_infer_model(str(hef_path))
-        self._infer_model.set_batch_size(1)
 
-        # 輸出要 float32，讓 HailoRT 幫忙反量化；輸入維持 uint8
-        for o in self._infer_model.outputs:
-            try:
-                o.set_format_type(hp.FormatType.FLOAT32)
-            except Exception:
-                pass
-        try:
-            self._infer_model.input().set_format_type(hp.FormatType.UINT8)
-        except Exception:
-            pass
+        # ★ 多路時 configured model 也要共用，不只是 VDevice。
+        #
+        #   每條管線各自 configure() 的話，同一個 HEF 會在卡上變成 N 個
+        #   獨立的 network group，而排程器得在它們之間切換裝置 context。
+        #   那個切換很貴 —— 量測到的症狀是：2 路可以（42.0 FPS，每路
+        #   21.0，CPU 18%，對單路 1.85 倍），第 3 路就卡死在
+        #   「Waiting for async job to finish has failed with timeout
+        #   (10000ms)」。
+        #
+        #   但這些路跑的是**同一個模型**，沒有理由配置三次。共用一個
+        #   configured model，裝置上就永遠只有一個 context，不需要切換；
+        #   每條管線只持有自己的 bindings 與緩衝區（那才是每次推論的
+        #   私有狀態）。
+        self._model_shared = bool(self.cfg_inference.get("share_model", True))
+        self._infer_model, self._configured = _acquire_model(
+            hp, self._vdevice, hef_path, shared=self._model_shared)
 
-        self._configured = self._infer_model.configure()
+        # bindings 與緩衝區是**每條管線自己的** —— 共用它們會讓兩路互相
+        # 覆寫對方的輸入輸出，那是靜默的錯誤答案，不是當掉。
         self._bindings = self._configured.create_bindings()
         self._out_buffers = {
             o.name: np.empty(o.shape, dtype=np.float32)
@@ -406,22 +552,32 @@ class HailoBackend(InferenceBackend):
 
         s, pad_x, pad_y = self._letterbox(frame)
         outputs = self._forward()
-        people = self._decode(outputs, self.conf)
+        decoded = self._decode(outputs, self.conf)
 
         elapsed_ms = (time.perf_counter() - t0) * 1000.0
 
-        keypoints = [Keypoint(0.0, 0.0, 0.0) for _ in range(NUM_KEYPOINTS)]
-        if people:
-            _, kp_xy, kp_conf = max(people, key=lambda p: p[0])   # 面積最大
+        # 先把每個人都還原並正規化 —— 病人判別的 ROI 是 0~1 座標，
+        # 所以不能只處理選中的那一個（與 UltralyticsBackend 同一個理由）。
+        people: list[list[Keypoint]] = []
+        for _, kp_xy, kp_conf in decoded:
+            one = [Keypoint(0.0, 0.0, 0.0) for _ in range(NUM_KEYPOINTS)]
             for i in range(NUM_KEYPOINTS):
                 c = float(kp_conf[i])
                 if c <= 0.0:
                     continue                      # 缺失點留 confidence=0.0
-                keypoints[i] = Keypoint(
+                one[i] = Keypoint(
                     x=(float(kp_xy[i][0]) - pad_x) / s / w,       # → 原圖 → 0~1
                     y=(float(kp_xy[i][1]) - pad_y) / s / h,
                     confidence=c,
                 )
+            people.append(one)
+
+        # 判別未啟用時的規則與原本完全相同：取 bbox 面積最大者
+        fallback = (int(np.argmax([d[0] for d in decoded])) if decoded else None)
+        idx, smeta = select_with_meta(people, self.subject_cfg, fallback)
+
+        keypoints = (people[idx] if idx is not None
+                     else [Keypoint(0.0, 0.0, 0.0) for _ in range(NUM_KEYPOINTS)])
 
         return FrameObservation(
             frame_idx=frame_idx,
@@ -429,9 +585,10 @@ class HailoBackend(InferenceBackend):
             keypoints=keypoints,
             raw_frame=frame,
             meta={"backend": "hailo", "infer_ms": round(elapsed_ms, 2),
-                  "hef": self._hef_path.name, "people": len(people),
+                  "hef": self._hef_path.name, "people": len(decoded),
                   "cls_sigmoid": self._cls_needs_sigmoid,
-                  "dfl_softmax": self._dfl_needs_softmax},
+                  "dfl_softmax": self._dfl_needs_softmax,
+                  **smeta},
         )
 
     def close(self) -> None:
@@ -446,17 +603,45 @@ class HailoBackend(InferenceBackend):
                 except Exception:
                     pass
                 setattr(self, attr, None)
-        for attr in ("_configured", "_vdevice"):
-            obj = getattr(self, attr, None)
-            if obj is None:
-                continue
-            for m in ("shutdown", "release", "close"):
-                f = getattr(obj, m, None)
-                if f is None:
-                    continue
-                try:
-                    f()
-                    break
-                except Exception:
-                    continue
-            setattr(self, attr, None)
+        # bindings 是每條管線自己的，但 configured model 可能是共用的 ——
+        # 跟 VDevice 一樣，只有最後一個使用者才能關。
+        self._bindings = None
+        cim = getattr(self, "_configured", None)
+        imodel = getattr(self, "_infer_model", None)
+        self._configured = None
+        self._infer_model = None
+        if cim is not None:
+            last = (_release_model(cim)
+                    if getattr(self, "_model_shared", False) else cim)
+            if last is not None:                 # 還有人用時 _release_model 回 None
+                _shutdown(last)
+            del last
+
+        # ★ 丟掉本地對 CIM / InferModel 的參照並強制回收，**然後**才碰 VDevice。
+        #
+        #   HailoRT 在「VDevice 被釋放而 CIM 還活著」時會報：
+        #     [HailoRT] [error] CHECK failed - Lost communication with the
+        #     server. This may happen if VDevice is released while the CIM
+        #     is in use.
+        #
+        #   量測到：8 路 × 24 段的持續測試，**每一段收尾都吐一次**。
+        #   原因不是順序寫錯（model 的釋放確實在 VDevice 之前），而是
+        #   `cim` 這個本地變數還握著參照，所以 C++ 物件還沒被銷毀 ——
+        #   而 _shutdown() 在 CIM 上可能 shutdown/release/close 三個方法
+        #   都找不到，於是靜默地什麼也沒做，物件活到 GC 才消失。
+        #
+        #   它不會讓量測失敗，但拆解不乾淨會讓**下一個行程開不了卡** ——
+        #   先前撞過的 HAILO_OUT_OF_PHYSICAL_DEVICES 就是那個形狀。
+        #   現場 demo 跑完、重開、卡開不起來的代價遠高於這幾行。
+        del cim, imodel
+        gc.collect()
+
+        # ★ VDevice 是共享的，只有最後一個使用者才能真的關 ——
+        #   不然第一條管線結束就把裝置從其他還在跑的管線底下抽走。
+        dev = getattr(self, "_vdevice", None)
+        self._vdevice = None
+        if dev is not None:
+            if getattr(self, "_vdevice_shared", False):
+                dev = _release_vdevice(dev)     # 還有人用就回 None
+            if dev is not None:
+                _shutdown(dev)

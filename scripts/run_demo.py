@@ -39,6 +39,14 @@ from src.report import session_report
 from src.visualize import (DemoRenderer, PreviewWindow, layout_from_config,
                            make_writer, thresholds_from_config)
 
+# Windows 的繁中主控台預設 cp950，而這支腳本會印 ✓ ✗ ★ 之類的符號。
+# 輸出被 pipe 或重導向時 Python 改用系統編碼 → UnicodeEncodeError，
+# 而且只在被別的程式接走時才炸，直接在主控台跑看不出來。
+try:
+    sys.stdout.reconfigure(encoding="utf-8")
+except Exception:
+    pass
+
 
 def probe_fps(video: str) -> float:
     """讀影片的實際 FPS。
@@ -68,9 +76,39 @@ def main() -> None:
                     help="強制使用單閾值狀態機（對照組）")
     ap.add_argument("--no-sink", action="store_true",
                     help="不要寫事件檔／不送護理站")
+    # 沒有這兩個參數的話，唯一用 UGen300 的方法是去改 config/default.yaml ——
+    # 而那份 config 預設 ultralytics，所以 demo 會安靜地跑在 CPU 上。
+    ap.add_argument("--backend", choices=["ultralytics", "hailo", "replay"],
+                    default=None, help="覆寫 config 的 inference.backend")
+    ap.add_argument("--hef", default=None,
+                    help="搭配 --backend hailo，指定 HEF 路徑")
     args = ap.parse_args()
 
     cfg = yaml.safe_load(Path(args.config).read_text(encoding="utf-8"))
+    if args.backend:
+        cfg["inference"]["backend"] = args.backend
+    if args.hef:
+        cfg["inference"]["hef"] = args.hef
+    print(f"後端：{cfg['inference']['backend']}", flush=True)
+
+    # ★ 開跑前的全盲預檢。放在這裡而不是跑到一半才喊 ——
+    #   上台前還有時間改，跑到一半就只能看著它瞎。
+    #
+    #   具體的失效模式（量過的）：病人判別的臥姿條件假設床橫過畫面。
+    #   床在畫面上是縱向時（直式機位），躺著的病人肩→髖向量接近垂直，
+    #   被判成站著而排除 —— clip3 實測軀幹傾角中位 79.2°，100% 影格
+    #   超過 45° 門檻，連病人一起濾掉。
+    #   然後：沒人被選中 → 關鍵點全無效 → 基準線建不起來 → 沒有告警、
+    #   沒有錯誤訊息，畫面照跑。在台上不會知道。
+    _subj = cfg.get("subject", {}) or {}
+    if _subj.get("enabled") and _subj.get("require_lying", True):
+        print("\n" + "!" * 68)
+        print("⚠ subject.enabled=true 且 require_lying=true")
+        print("  臥姿判定與機位相依。若床的長軸在畫面上接近垂直，")
+        print("  躺著的病人會被判成站著而被排除 —— 系統會安靜地全盲。")
+        print("  現場機位若是那樣，請加上 require_lying: false（判別改由 ROI 承擔）。")
+        print("  判斷方法：看下面的『基準線』有沒有在 duration_s 內建立。")
+        print("!" * 68 + "\n", flush=True)
 
     layout = layout_from_config(cfg)
     renderer = DemoRenderer(
@@ -94,9 +132,34 @@ def main() -> None:
     color_cfg = pipe.color_cfg if pipe.color_enabled else None
     last_ts = 0.0
 
+    # 執行中的全盲偵測。基準線應該在 duration_s 內建立；拖到兩倍還沒建起來，
+    # 就是選不到人（或關鍵點全無效），所有後續的「沒有告警」都是空的。
+    _blind_s = 2.0 * float(cfg.get("baseline", {}).get("duration_s", 30.0))
+    _warned_blind = False
+    _n_frames = _n_subject = 0
+
     try:
         for result in pipe.run(args.video):
             last_ts = result.obs.timestamp
+
+            _n_frames += 1
+            if result.obs.meta.get("subject_found"):
+                _n_subject += 1
+            if (not _warned_blind and not result.baseline_ready
+                    and last_ts > _blind_s):
+                _warned_blind = True
+                pct = 100.0 * _n_subject / max(1, _n_frames)
+                print("\n" + "!" * 68, flush=True)
+                print(f"✗ 已跑 {last_ts:.0f} 秒，基準線仍未建立"
+                      f"（應在 {_blind_s / 2:.0f} 秒內）", flush=True)
+                print(f"  選到病人的影格只有 {_n_subject}／{_n_frames}"
+                      f"（{pct:.1f}%）", flush=True)
+                print("  → 之後的「沒有告警」都是空的，不是「沒有異常」。", flush=True)
+                if (cfg.get("subject", {}) or {}).get("require_lying", True) \
+                        and (cfg.get("subject", {}) or {}).get("enabled"):
+                    print("  → 最可能的原因是臥姿判定。試 require_lying: false。",
+                          flush=True)
+                print("!" * 68 + "\n", flush=True)
             canvas = renderer.render(
                 result.obs,
                 result.display_features,     # 偏離量 + 滲血訊號

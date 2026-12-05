@@ -19,6 +19,30 @@ import numpy as np
 from .base import FrameObservation, InferenceBackend, Keypoint
 
 
+def _meta(rec: dict | None) -> dict:
+    """還原 dump 當下的選人結果。
+
+    選人發生在 dump 的時候，JSON 裡只剩選中那個人的關鍵點 ——
+    所以「畫面上有幾個人」必須從檔案讀回來，重算不出來。
+
+    舊的 dump 沒有 `subject` 欄位，這時候**不要補預設值**：
+    回傳只有 backend 的 meta，原因分類器會給 unknown。
+    沒有資料不等於沒有人。
+    """
+    m = {"backend": "replay"}
+    s = (rec or {}).get("subject")
+    if isinstance(s, (list, tuple)) and len(s) >= 2:
+        m.update({
+            "n_detected": int(s[0]),
+            "n_passed": int(s[1]),
+            "subject_found": int(s[1]) > 0,
+            "n_out_of_roi": int(s[2]) if len(s) > 2 else 0,
+            "n_not_lying": int(s[3]) if len(s) > 3 else 0,
+            "subject_filter": bool(s[4]) if len(s) > 4 else False,
+        })
+    return m
+
+
 class ReplayBackend(InferenceBackend):
     def __init__(self, cfg: dict):
         path = Path(cfg["inference"]["keypoints_json"])
@@ -29,6 +53,9 @@ class ReplayBackend(InferenceBackend):
         self.video_path = payload.get("video_path")
         self._frames: list[dict] = payload["frames"]
         self._index = {fr["frame_idx"]: fr for fr in self._frames}
+        # replay 也要節流 —— 驗證路徑必須跟部署路徑用同一個幀率，
+        # 不然「我們驗過 10 FPS」這句話驗的不是會上線的那個東西。
+        self._init_pacing(cfg["inference"])
 
     def infer(self, frame, frame_idx: int, timestamp: float) -> FrameObservation:
         rec = self._index.get(frame_idx)
@@ -41,7 +68,7 @@ class ReplayBackend(InferenceBackend):
             timestamp=timestamp,
             keypoints=kps,
             raw_frame=frame,
-            meta={"backend": "replay"},
+            meta=_meta(rec),
         )
 
     def stream(self, source=None):
@@ -52,19 +79,24 @@ class ReplayBackend(InferenceBackend):
         import cv2
 
         cap = cv2.VideoCapture(str(source)) if source else None
+        gate = self._pacer()
         try:
             for rec in self._frames:
                 frame = None
                 if cap is not None:
+                    # 影片要**每格都讀**，不然影像會跟關鍵點脫拍 ——
+                    # 節流只決定哪些格往下送，不決定讀不讀。
                     ok, frame = cap.read()
                     if not ok:
                         frame = None
+                if not gate(rec["timestamp"]):
+                    continue
                 yield FrameObservation(
                     frame_idx=rec["frame_idx"],
                     timestamp=rec["timestamp"],
                     keypoints=[Keypoint(*k) for k in rec["keypoints"]],
                     raw_frame=frame,
-                    meta={"backend": "replay"},
+                    meta=_meta(rec),
                 )
         finally:
             if cap is not None:

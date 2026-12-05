@@ -71,6 +71,14 @@ sys.path.insert(0, str(ROOT))
 
 from src.pipeline import Pipeline            # noqa: E402
 
+# Windows 的繁中主控台預設 cp950，而這支腳本會印 ✓ ✗ ★ 之類的符號。
+# 輸出被 pipe 或重導向時 Python 改用系統編碼 → UnicodeEncodeError，
+# 而且只在被別的程式接走時才炸，直接在主控台跑看不出來。
+try:
+    sys.stdout.reconfigure(encoding="utf-8")
+except Exception:
+    pass
+
 OUT_DIR = ROOT / "results" / "ablation"
 
 # 叢集判定：相鄰兩次告警間隔小於這個秒數就算同一串。

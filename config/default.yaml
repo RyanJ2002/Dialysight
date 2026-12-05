@@ -13,11 +13,69 @@ inference:
   # backend: hailo 時使用。HEF 不進 git（見 .gitignore），要自己下載：
   #   https://hailo-model-zoo.s3.eu-west-2.amazonaws.com/ModelZoo/Compiled/v5.5.0/hailo10h/yolov8s_pose.hef
   hef: models/yolov8s_pose.hef
+
+  # 一張卡要服務多床的前提。
+  #
+  # 一條管線一個 VDevice 的話，第 2 路會拿到
+  #   HAILO_OUT_OF_PHYSICAL_DEVICES(74)「requested: 1, found: 0」
+  # —— 實體卡的所有權被第一個 VDevice 獨占。量測過：thread 與 process
+  # 兩種模式都在第 2 路失敗，所以那不是 GIL 也不是 IPC 的問題。
+  #
+  # true 時整個行程共用一個 VDevice，靠 ROUND_ROBIN 排程在多個推論流
+  # 之間輪替（引用計數確保裝置活到最後一條管線結束）。
+  # 單路行為不變 —— 只有一個使用者時共享池裡就只有一個。
+  share_device: true
+
+  # 同一個 HEF 在卡上只配置一次，所有路共用那一個 configured model，
+  # 每條管線只持有自己的 bindings 與緩衝區。
+  #
+  # 各自 configure() 的話，同一個模型會變成 N 個 network group，排程器
+  # 得在它們之間切換裝置 context —— 量測到：2 路可以（42.0 FPS，每路
+  # 21.0，CPU 18%，對單路 1.85 倍），第 3 路卡死在
+  #   「Waiting for async job to finish has failed with timeout (10000ms)」
+  # 因為切換成本把 10 秒的 timeout 吃掉了。共用配置就不需要切換。
+  share_model: true
+
+  # 輸入節流：依時間戳確定性地取樣到這個幀率，在推論之前就丟格。
+  #
+  # ★ 這不是效能調校，是修一個量到的失效模式。
+  #
+  #   偵測正確性對幀率**不單調**。demo.mp4（原生 30 FPS → 慢 1 + 快 2）：
+  #       10、12、13、14 FPS   → 正確複現原生
+  #       13.78、15、18.42 FPS → 多出一個偽陽性
+  #   14 乾淨、13.78 不乾淨 —— 1.6% 的幀率差異就翻轉結果。
+  #
+  #   而 13.78 正是 8 路並行時每條管線的處理能力（18.42 是 6 路的）。
+  #   所以若攝影機送 30 FPS 而系統只處理得動 13.78，它會以未指定的
+  #   模式丟格，有效幀率正好落在會誤報的值上 —— 負載一變就漂移。
+  #
+  #   10 FPS 是驗證過的值：完全複現原生結果，且離 3 FPS 的崩潰點有餘裕。
+  #
+  # ⚠ 改這個值就必須重驗偵測正確性，而且 config/baseline.yaml 要一起改 ——
+  #   兩組幀率不同的話對照實驗就不成立。
+  # null / 不設 = 處理每一格（舊行為）。
+  target_fps: 10.0
+
+  # 跨**行程**共享是另一回事：需要這個 group_id 加上 HailoRT 的
+  # multi-process service 在跑。沒有 service 的話照樣拿到 74。
+  # 多執行緒（share_device: true）不需要它。
+  # device_group_id: DIALYSIGHT
+
   # backend: replay 時使用
   # keypoints_json: data/clips/clip_03.json
 
 subject:
   # 受試者選擇：多人畫面中認出病人
+  #
+  # ⚠️ 預設 false，而且是刻意的。
+  #    subject.py 寫好也測過（selftest 第 6 組），但一直沒有接進後端 ——
+  #    現在接上了，然而啟用會改變「選到哪個人」，進而改變關鍵點與事件，
+  #    讓等價驗證（CPU/Hailo 3 對 3）與 Stage I 的 30→3 全部失效。
+  #    那要當成一次獨立、量測過的變更，不是順手打開。
+  #
+  #    關閉時：取 bbox 面積最大者（原本的行為）
+  #    開啟時：ROI + 躺姿判別，站著的護理師不會被誤選成病人
+  enabled: false
   # ⚠️ roi 需要用 scripts/calibrate_roi.py 在正式素材上標定一次
   #    攝影機一動就要重標
   roi:
@@ -40,6 +98,17 @@ features:
     - torso_angle
   # 第二階段：bed_occupancy, keypoint_visibility
   # Stage II：arm_depth_delta（需要 scdepthv3）
+
+  # arm_displacement 的偏離量怎麼算。
+  #   vector —— 二維：基準線對手腕相對肩膀的 x/y 各取中位數，
+  #             偏離量取向量距離。繞肩旋轉看得到。
+  #   length —— 一維：只比距離長度。這是 Stage I 的行為。
+  #
+  # ★ 不要改回 length。它對「繞肩旋轉」是結構性的盲 ——
+  #   clip1 的運動有 65% 在切向，length 量到 0.0775（門檻的 52%），
+  #   整支片 0 告警。見 src/temporal/features.py 的 arm_displacement。
+  #   保留 length 只為了能重跑 Stage I 的數字做對照。
+  arm_mode: vector
 
 baseline:
   mode: auto                # auto | manual（待決事項 #4）
@@ -111,6 +180,19 @@ fusion:
   # signals:
   #   - {feature: arm_displacement, weight: 1.0, t_lo: 0.10, t_hi: 0.25,
   #      gate: keypoint_visibility, gate_floor: 0.35}
+
+cause:
+  # 不可信時的「原因」分類。見 src/temporal/cause.py
+  #
+  # ★ 這一層只做註解，不做判定 —— 它改不了 UNRELIABLE 的結果，
+  #   所以既有的等價驗證與 Stage I 數字不受影響。
+  #   只在已經判定不可信的那幾格才計算（亮度要讀影格，逐格算付不起）。
+  #
+  # ⚠️ dark_luma 是暫定值，**尚未標定**。
+  #    要用 clip4（關燈版素材）實測之後才算有依據 ——
+  #    在那之前 low_light 這一類的數字不要引用進簡報。
+  dark_luma: 40.0      # 平均亮度（0–255）低於此值判定為光線不足
+  luma_stride: 8       # 亮度取樣間隔，成本約為全圖的 1/64
 
 sink:
   # 事件輸出。★ 這一層讓「影像不出床邊」變成程式碼強制的規則
