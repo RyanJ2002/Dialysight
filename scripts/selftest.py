@@ -6,7 +6,8 @@
     python scripts/selftest.py
 
 跑完會告訴你哪些子系統正常、哪些缺套件。
-全部通過代表程式碼沒問題，接下來只差素材。
+全部通過代表核心邏輯沒問題；要重現簡報裡的實測數字才需要素材與 UGen300
+（跑完會印出那些指令）。
 
 ★ 這支腳本也是給評審看的：它證明核心邏輯可以在任何機器上重現，
   不依賴我們的影片或硬體。
@@ -671,7 +672,7 @@ def test_cause() -> bool:
             m["subject_found"] = found
         return K.classify(m, luma)
 
-    record("沒有人 → 離床", c(0, 0) == K.NO_PERSON, K.label(c(0, 0)))
+    record("沒有人 → 偵測不到人", c(0, 0) == K.NO_PERSON, K.label(c(0, 0)))
     record("有人但沒人符合病人判別", c(1, 0) == K.PERSON_NOT_PATIENT,
            K.label(c(1, 0)))
     record("一人・光線足 → 歸入未分類遮蔽", c(1, 1, 180.0) == K.OCCLUDED,
@@ -717,7 +718,29 @@ def test_cause() -> bool:
     record("未知代碼不被吞掉", K.label("something_new") == "something_new",
            "標籤表查不到就原樣回傳")
 
-    return all(m == PASS for m, _, _ in results[-13:])
+    # ★ 標籤只能描述「觀測到什麼」，不能描述推論。
+    #
+    #   NO_PERSON 原本標成「離床」，而系統只知道「偵測不到人」——
+    #   分不出「床是空的」與「病人被蓋住」。clip2 實測：病人全程在被子下、
+    #   從沒離床，卻有 396 格（該片不可信影格的 99.7%）落在這個原因。
+    #   標成離床會讓護理師去找一個沒離床的病人，也會讓簡報聲稱一個
+    #   我們沒有的能力。這一條把它釘住，改回去就會失敗。
+    zh, en = K.label(K.NO_PERSON), K.label(K.NO_PERSON, "en")
+    bad_zh = ("離床", "下床", "起身")
+    bad_en = ("out of bed", "left the bed", "bed empty", "empty bed")
+    record("「偵測不到人」不可以標成「離床」★",
+           not any(b in zh for b in bad_zh)
+           and not any(b in en.lower() for b in bad_en),
+           f"zh={zh!r}　en={en!r} —— 系統分不出空床與被遮蔽的病人")
+    record("中英標籤表的鍵完全一致",
+           set(K.LABEL_ZH) == set(K.LABEL_EN),
+           f"{len(K.LABEL_ZH)} 個原因代碼，兩種語言都要有")
+    record("英文標籤可取用（簡報與護理站是英文）",
+           K.label(K.OCCLUDED, "en") == "occluded, unclassified"
+           and K.label("something_new", "en") == "something_new",
+           "未知代碼同樣原樣回傳")
+
+    return all(m == PASS for m, _, _ in results[-16:])
 
 
 # --------------------------------------------------------------------------
@@ -779,7 +802,7 @@ def test_subject_wiring() -> bool:
     # replay：舊的 dump 沒有 subject 欄位，不可以補預設值
     old = _meta({"frame_idx": 0, "keypoints": []})
     new = _meta({"frame_idx": 0, "keypoints": [], "subject": [2, 1, 1, 0, True]})
-    record("舊 dump → 原因未知，不誤判成離床 ★",
+    record("舊 dump → 原因未知，不誤判成「偵測不到人」★",
            K.classify(old) == K.UNKNOWN,
            "沒有資料不等於沒有人")
     record("新 dump → 還原選人結果",
@@ -904,6 +927,335 @@ def test_arm_vector() -> bool:
             and a_len3 == 0 and a_vec3 == 0)
 
 
+def test_shared_vdevice() -> bool:
+    section("16. 共享 VDevice ★ 一張卡服務多床的前提")
+
+    from src.inference import hailo_backend as hb
+
+    # 量測過的事實（2026-11-30）：一條管線一個 VDevice 時，第 2 路會拿到
+    # HAILO_OUT_OF_PHYSICAL_DEVICES(74)「requested: 1, found: 0」——
+    # thread 與 process 兩種模式都一樣，所以不是 GIL 也不是 IPC。
+    # 下面測的是引用計數：裝置必須活到最後一條管線結束。
+    # 錯的話症狀是第一條 close() 把卡從其他還在跑的管線底下抽走，
+    # 而那只在多路時出現，單路測不出來。
+
+    class FakeParams:
+        pass
+
+    class FakeVDevice:
+        created = 0
+
+        def __init__(self, params):
+            FakeVDevice.created += 1
+            self.params = params
+            self.shut = False
+
+        @staticmethod
+        def create_params():
+            return FakeParams()
+
+        def shutdown(self):
+            self.shut = True
+
+    class FakeHp:                      # 故意不給 HailoSchedulingAlgorithm，
+        VDevice = FakeVDevice          # 測 hasattr 那條分支
+
+    def reset():
+        hb._VD_OBJ, hb._VD_REFS = None, 0
+        FakeVDevice.created = 0
+
+    # ---- 共享：三條管線拿到同一個裝置 -------------------------------
+    reset()
+    a = hb._acquire_vdevice(FakeHp, shared=True)
+    b = hb._acquire_vdevice(FakeHp, shared=True)
+    c = hb._acquire_vdevice(FakeHp, shared=True)
+    record("三條管線共用一個 VDevice ★", a is b is c and FakeVDevice.created == 1,
+           f"只建立了 {FakeVDevice.created} 個裝置")
+
+    # ---- 前兩次歸還不可以關掉裝置 -----------------------------------
+    r1 = hb._release_vdevice(a)
+    r2 = hb._release_vdevice(b)
+    record("還有人在用時不關掉 ★", r1 is None and r2 is None,
+           "前兩次歸還回 None —— 呼叫端就不會去關它")
+    record("裝置還活著", not a.shut, "沒有被 shutdown")
+
+    # ---- 最後一次歸還才交還裝置 -------------------------------------
+    r3 = hb._release_vdevice(c)
+    record("最後一個使用者拿回裝置 ★", r3 is a, "回傳非 None = 請關掉")
+    hb._shutdown(r3)
+    record("關得掉", a.shut, "_shutdown 找到 shutdown()")
+
+    # ---- 全部歸還後，下一次要建新的 ---------------------------------
+    d = hb._acquire_vdevice(FakeHp, shared=True)
+    record("歸還完畢後重新建立", d is not a and FakeVDevice.created == 2,
+           "不會沿用已經關掉的裝置")
+    hb._shutdown(hb._release_vdevice(d))
+
+    # ---- 不共享時各自獨立 -------------------------------------------
+    reset()
+    x = hb._acquire_vdevice(FakeHp, shared=False)
+    y = hb._acquire_vdevice(FakeHp, shared=False)
+    record("share_device: false → 各自獨立", x is not y and FakeVDevice.created == 2,
+           "保留舊行為的退路")
+    record("不共享時歸還即交還", hb._release_vdevice(x) is x,
+           "沒進共享池的裝置原樣回傳，呼叫端自己關")
+
+    # ---- group_id：設得上要帶過去，設不上不能讓管線起不來 -----------
+    reset()
+
+    class ParamsWithGroup:
+        group_id = None
+
+    class HpWithGroup:
+        VDevice = type("V", (FakeVDevice,),
+                       {"create_params": staticmethod(lambda: ParamsWithGroup())})
+
+    g = hb._acquire_vdevice(HpWithGroup, shared=True, group_id="BEDS")
+    record("group_id 有帶到參數上", g.params.group_id == "BEDS",
+           "跨行程共享要靠這個（還需要 hailort service）")
+    hb._shutdown(hb._release_vdevice(g))
+
+    reset()
+
+    class StrictParams:                # __slots__ → 設 group_id 會丟 AttributeError
+        __slots__ = ("scheduling_algorithm",)
+
+    class HpStrict:
+        VDevice = type("V", (FakeVDevice,),
+                       {"create_params": staticmethod(lambda: StrictParams())})
+
+    try:
+        s = hb._acquire_vdevice(HpStrict, shared=True, group_id="BEDS")
+        ok = s is not None
+        hb._shutdown(hb._release_vdevice(s))
+    except Exception:
+        ok = False
+    record("舊版沒有 group_id 欄位時照樣起得來 ★", ok,
+           "一個選用欄位不該讓整條管線掛掉")
+
+    # ---- _shutdown 的容錯 -------------------------------------------
+    class NoMethods:
+        pass
+
+    class Angry:
+        def shutdown(self):
+            raise RuntimeError("nope")
+
+        def release(self):
+            self.released = True
+
+    ang = Angry()
+    try:
+        hb._shutdown(None)
+        hb._shutdown(NoMethods())
+        hb._shutdown(ang)
+        ok = getattr(ang, "released", False)
+    except Exception:
+        ok = False
+    record("_shutdown 不會因為物件不配合而爆炸", ok,
+           "shutdown() 丟例外就換 release()")
+
+    # ---- 共享 configured model ---------------------------------------
+    #
+    # 量測到的事實：每條管線各自 configure() 時，2 路可以（42.0 FPS，
+    # 每路 21.0，對單路 1.85 倍），第 3 路卡死在 async job timeout
+    # (10000ms)。原因是同一個 HEF 在卡上變成 N 個 network group，
+    # 排程器得切換裝置 context，而那個切換很貴。
+    # 共用一個配置就不需要切換 —— 下面測它的引用計數。
+    class FakeOut:
+        def __init__(self, n):
+            self.name, self.shape = n, (1, 1, 1)
+
+        def set_format_type(self, t):
+            pass
+
+    class FakeConfigured:
+        def __init__(self):
+            self.shut = False
+
+        def create_bindings(self):
+            return object()
+
+        def shutdown(self):
+            self.shut = True
+
+    class FakeInferModel:
+        built = 0
+
+        def __init__(self):
+            FakeInferModel.built += 1
+            self.outputs = [FakeOut("o1")]
+
+        def set_batch_size(self, n):
+            pass
+
+        def input(self):
+            return FakeOut("i")
+
+        def configure(self):
+            return FakeConfigured()
+
+    class FakeVD:
+        def create_infer_model(self, path):
+            return FakeInferModel()
+
+    class HpFmt:
+        class FormatType:
+            FLOAT32 = "f32"
+            UINT8 = "u8"
+
+    hb._MODELS.clear()
+    FakeInferModel.built = 0
+    vd = FakeVD()
+    im1, c1 = hb._acquire_model(HpFmt, vd, "a.hef", shared=True)
+    im2, c2 = hb._acquire_model(HpFmt, vd, "a.hef", shared=True)
+    record("同一個 HEF 只配置一次 ★", c1 is c2 and FakeInferModel.built == 1,
+           f"configure() 的次數：{FakeInferModel.built} —— 卡上只有一個 context")
+
+    record("第一次歸還不關掉", hb._release_model(c1) is None,
+           "還有另一條管線在用")
+    record("最後一次歸還才交還 ★", hb._release_model(c2) is c1,
+           "回傳非 None = 請關掉")
+
+    # 不同 HEF、不同裝置，都要各自配置
+    hb._MODELS.clear()
+    FakeInferModel.built = 0
+    _, ca = hb._acquire_model(HpFmt, vd, "a.hef", shared=True)
+    _, cb = hb._acquire_model(HpFmt, vd, "b.hef", shared=True)
+    _, cc = hb._acquire_model(HpFmt, FakeVD(), "a.hef", shared=True)
+    record("不同 HEF／不同裝置各自配置", len({id(ca), id(cb), id(cc)}) == 3
+           and FakeInferModel.built == 3, "鍵含裝置身分與 HEF 路徑")
+
+    hb._MODELS.clear()
+    FakeInferModel.built = 0
+    _, n1 = hb._acquire_model(HpFmt, vd, "a.hef", shared=False)
+    _, n2 = hb._acquire_model(HpFmt, vd, "a.hef", shared=False)
+    record("share_model: false → 各自配置", n1 is not n2
+           and FakeInferModel.built == 2 and not hb._MODELS,
+           "退路保留，而且不進共享池")
+    record("不共享時歸還即交還", hb._release_model(n1) is n1,
+           "呼叫端自己關")
+
+    hb._MODELS.clear()
+    reset()
+    return True
+
+
+def test_pacing() -> bool:
+    section("17. 輸入節流 ★ 幀率必須是選定的，不是負載決定的")
+
+    import numpy as np
+
+    from src.inference.base import NUM_KEYPOINTS, FrameObservation, Keypoint
+    from src.inference.base import InferenceBackend
+
+    # 為什麼有這一節：偵測正確性對幀率**不單調**。demo.mp4 在 10/12/13/14
+    # FPS 下都正確（慢 1 + 快 2），但 13.78/15/18.42 會多出一個偽陽性 ——
+    # 而 13.78 正是 8 路並行時每條管線的處理能力。
+    # 所以「處理拿到的每一格、來不及就丟」會讓有效幀率隨負載漂移到會誤報
+    # 的值上。輸入必須以驗證過的目標幀率確定性地取樣。
+
+    class Counting(InferenceBackend):
+        """只數 infer() 被呼叫幾次。"""
+
+        def __init__(self, target=None):
+            self.calls = []
+            self._init_pacing({"target_fps": target} if target else {})
+
+        def infer(self, frame, frame_idx, timestamp):
+            self.calls.append((frame_idx, round(timestamp, 4)))
+            return FrameObservation(
+                frame_idx=frame_idx, timestamp=timestamp,
+                keypoints=[Keypoint(0.0, 0.0, 0.0)
+                           for _ in range(NUM_KEYPOINTS)])
+
+    # ---- gate 邏輯（純函式，不需要影片）-----------------------------
+    b = Counting(target=None)
+    record("沒設 target_fps → 每格都過", all(b._pacer()(t / 30.0)
+                                         for t in range(50)),
+           "舊行為保留")
+
+    g = Counting(target=10.0)._pacer()
+    kept = [i for i in range(90) if g(i / 30.0)]
+    record("30 FPS 源 + 目標 10 → 每 3 格取 1 ★", kept == list(range(0, 90, 3)),
+           f"取了 {len(kept)} 格：{kept[:5]}…")
+
+    g = Counting(target=10.0)._pacer()
+    record("第一格一定過（定錨）", g(17.25) is True,
+           "時間戳不從 0 開始也要對 —— 攝影機就是這樣")
+
+    # 非整數分頻：13.78 不是 30 的整數分之一
+    g = Counting(target=13.78)._pacer()
+    kept = [i for i in range(900) if g(i / 30.0)]
+    eff = len(kept) / ((kept[-1] - kept[0]) / 30.0)
+    record("非整數幀率的平均速率正確 ★", abs(eff - 13.78) < 0.1,
+           f"取 {len(kept)} 格 → 實得 {eff:.2f} FPS（間隔不規則但平均對）")
+
+    g1, g2 = Counting(target=7.0)._pacer(), Counting(target=7.0)._pacer()
+    a = [i for i in range(300) if g1(i / 30.0)]
+    c = [i for i in range(300) if g2(i / 30.0)]
+    record("確定性：同樣的輸入取到同一批格 ★", a == c,
+           "用時間戳而非牆鐘，所以可重現")
+
+    # ---- 真的走一遍 stream()，確認在 infer() 之前丟格 ----------------
+    import cv2
+    with tempfile.TemporaryDirectory() as d:
+        vid = str(Path(d) / "v.mp4")
+        w = cv2.VideoWriter(vid, cv2.VideoWriter_fourcc(*"mp4v"),
+                            30.0, (64, 48))
+        for i in range(90):                 # 3 秒 @30 FPS
+            w.write(np.full((48, 64, 3), i * 2 % 256, np.uint8))
+        w.release()
+
+        full = Counting(target=None)
+        n_full = sum(1 for _ in full.stream(vid))
+        paced = Counting(target=10.0)
+        n_paced = sum(1 for _ in paced.stream(vid))
+
+        record("節流後產出的影格數變少", n_full > n_paced and n_paced > 0,
+               f"不節流 {n_full} 格 → 節流 {n_paced} 格")
+        # ★ 這是關鍵：infer() 的呼叫次數要跟著降下來。
+        #   如果節流發生在 infer() 之後，推論還是跑滿 —— 吞吐一點都沒省。
+        record("infer() 真的只被呼叫那麼多次 ★",
+               len(paced.calls) == n_paced and len(paced.calls) < n_full,
+               f"infer() {len(paced.calls)} 次（不節流是 {len(full.calls)} 次）"
+               " —— 丟格發生在推論之前")
+        record("frame_idx 保持原片編號，不重新編號 ★",
+               [i for i, _ in paced.calls] == list(range(0, n_paced * 3, 3)),
+               f"{[i for i, _ in paced.calls][:5]}… —— dump 還對得回原片")
+
+        # ---- 循環播放（長時間負載量測用）---------------------------
+        #
+        # 踩過的坑：worker 跑到影片結束就停，而不是跑滿時間預算。
+        # 24 段 × 300 秒的設定實際每段只有 153 秒，負載從 8 路衰減到
+        # 1 路，合計吞吐因此虛高（120.8 vs 穩態 110.2）。
+        class Looping(Counting):
+            def __init__(self, n_stop):
+                super().__init__(target=None)
+                self._stop = n_stop
+
+        lp = Looping(0)
+        lp.loop_source = True
+        got = []
+        for obs in lp.stream(vid):
+            got.append(obs.timestamp)
+            if len(got) >= n_full * 2 + 5:      # 繞過兩圈多一點就夠
+                break
+        record("循環播放：跑得比原片長 ★", len(got) > n_full,
+               f"原片 {n_full} 格 → 取到 {len(got)} 格才自己停下")
+        record("時間戳持續累加，不歸零 ★",
+               all(b > a for a, b in zip(got, got[1:])),
+               f"最後一格 {got[-1]:.2f}s（原片只有 {n_full / 30.0:.2f}s）"
+               " —— 時間倒退會讓窗與等待整個錯亂")
+
+        noloop = Counting(target=None)          # 預設關閉
+        record("預設不循環", noloop.loop_source is False
+               and sum(1 for _ in noloop.stream(vid)) == n_full,
+               "一般分析不能循環，不然 stream() 永遠不結束")
+
+    return True
+
+
 def main() -> None:
     print("=" * 62)
     print("  DialySight 自我測試 — 不需要影片，不需要硬體")
@@ -914,7 +1266,8 @@ def main() -> None:
               test_fast_channel, test_fusion, test_subject,
               test_color, test_sink, test_pipeline_end_to_end,
               test_render, test_report, test_records, test_cause,
-              test_subject_wiring, test_arm_vector]
+              test_subject_wiring, test_arm_vector, test_shared_vdevice,
+              test_pacing]
     all_ok = True
     for fn in checks:
         try:
@@ -934,12 +1287,22 @@ def main() -> None:
 
     if all_ok and n_fail == 0:
         print("""
-  程式碼全部正常。接下來只差素材：
+  核心邏輯全部正常 —— 而且這一趟不需要我們的影片，也不需要 UGen300。
 
-    1. 拍 5 分鐘粗拍（手機即可，相機要固定）
-    2. python scripts/dump_keypoints.py --video <影片> --out <json>
-    3. python scripts/plot_feature.py --json <json> --out results/diag.png
-    4. python scripts/run_demo.py --video <影片> --show
+  要重現簡報裡的實測數字，才需要素材與硬體：
+
+    # 兩個後端產出同一批事件（CPU 3 = Hailo 3，對照組 19／22）
+    python scripts/verify_equivalence.py --video data/clips/demo.mp4
+
+    # 六支片的事件數與原因分布
+    python scripts/run_clips.py --backend hailo
+
+    # 多路串流能撐幾床（單一程序・8 執行緒・共用 VDevice）
+    python scripts/bench_streams.py --probe
+    python scripts/bench_streams.py --sweep --seconds 60
+
+    # 看畫面
+    python scripts/run_demo.py --video data/clips/demo.mp4 --backend hailo --show
 """)
     else:
         print("\n  有項目失敗，先修掉再往下走。\n")

@@ -91,6 +91,25 @@ def main() -> None:
         cfg["inference"]["hef"] = args.hef
     print(f"後端：{cfg['inference']['backend']}", flush=True)
 
+    # ★ 開跑前的全盲預檢。放在這裡而不是跑到一半才喊 ——
+    #   上台前還有時間改，跑到一半就只能看著它瞎。
+    #
+    #   具體的失效模式（量過的）：病人判別的臥姿條件假設床橫過畫面。
+    #   床在畫面上是縱向時（直式機位），躺著的病人肩→髖向量接近垂直，
+    #   被判成站著而排除 —— clip3 實測軀幹傾角中位 79.2°，100% 影格
+    #   超過 45° 門檻，連病人一起濾掉。
+    #   然後：沒人被選中 → 關鍵點全無效 → 基準線建不起來 → 沒有告警、
+    #   沒有錯誤訊息，畫面照跑。在台上不會知道。
+    _subj = cfg.get("subject", {}) or {}
+    if _subj.get("enabled") and _subj.get("require_lying", True):
+        print("\n" + "!" * 68)
+        print("⚠ subject.enabled=true 且 require_lying=true")
+        print("  臥姿判定與機位相依。若床的長軸在畫面上接近垂直，")
+        print("  躺著的病人會被判成站著而被排除 —— 系統會安靜地全盲。")
+        print("  現場機位若是那樣，請加上 require_lying: false（判別改由 ROI 承擔）。")
+        print("  判斷方法：看下面的『基準線』有沒有在 duration_s 內建立。")
+        print("!" * 68 + "\n", flush=True)
+
     layout = layout_from_config(cfg)
     renderer = DemoRenderer(
         layout=layout,
@@ -113,9 +132,34 @@ def main() -> None:
     color_cfg = pipe.color_cfg if pipe.color_enabled else None
     last_ts = 0.0
 
+    # 執行中的全盲偵測。基準線應該在 duration_s 內建立；拖到兩倍還沒建起來，
+    # 就是選不到人（或關鍵點全無效），所有後續的「沒有告警」都是空的。
+    _blind_s = 2.0 * float(cfg.get("baseline", {}).get("duration_s", 30.0))
+    _warned_blind = False
+    _n_frames = _n_subject = 0
+
     try:
         for result in pipe.run(args.video):
             last_ts = result.obs.timestamp
+
+            _n_frames += 1
+            if result.obs.meta.get("subject_found"):
+                _n_subject += 1
+            if (not _warned_blind and not result.baseline_ready
+                    and last_ts > _blind_s):
+                _warned_blind = True
+                pct = 100.0 * _n_subject / max(1, _n_frames)
+                print("\n" + "!" * 68, flush=True)
+                print(f"✗ 已跑 {last_ts:.0f} 秒，基準線仍未建立"
+                      f"（應在 {_blind_s / 2:.0f} 秒內）", flush=True)
+                print(f"  選到病人的影格只有 {_n_subject}／{_n_frames}"
+                      f"（{pct:.1f}%）", flush=True)
+                print("  → 之後的「沒有告警」都是空的，不是「沒有異常」。", flush=True)
+                if (cfg.get("subject", {}) or {}).get("require_lying", True) \
+                        and (cfg.get("subject", {}) or {}).get("enabled"):
+                    print("  → 最可能的原因是臥姿判定。試 require_lying: false。",
+                          flush=True)
+                print("!" * 68 + "\n", flush=True)
             canvas = renderer.render(
                 result.obs,
                 result.display_features,     # 偏離量 + 滲血訊號

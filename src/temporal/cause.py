@@ -1,5 +1,5 @@
 """
-不可信的「原因」分類 —— 把 `UNRELIABLE` 變成 `UNRELIABLE（離床）`。
+不可信的「原因」分類 —— 把 `UNRELIABLE` 變成 `UNRELIABLE（遮蔽·未分類）`。
 
 現在系統說得出「我看不到」，說不出「為什麼看不到」。
 護理師收到「7 床 不可信」沒有動作可做；收到「7 床 手臂被蓋住」就有。
@@ -47,14 +47,36 @@ LOW_LIGHT = "low_light"                    # 畫面太暗
 OTHER_PERSON = "other_person_present"      # 有選到病人，但畫面上還有別人
 OCCLUDED = "occluded_unclassified"         # 以上皆非 —— 被子、肢體出框之類
 
+# ★ 標籤只能說「觀測到什麼」，不能說「發生了什麼」。
+#
+#   原本 NO_PERSON 標成「離床」，而那是資料支撐不了的推論 ——
+#   系統只知道「偵測不到人」，分不出「床是空的」與「病人被蓋住」。
+#   clip2 實測：病人全程在被子下、從沒離床，卻有 396 格（該片不可信影格的
+#   99.7%）被歸到這個原因。標成「離床」會讓護理師去找一個沒離床的病人，
+#   也會讓簡報聲稱一個我們沒有的能力。
+#
+#   要分開那兩件事需要**時序連續性**（一秒前還在追蹤的人不會瞬間消失：
+#   離床是漸進地移出 ROI，遮蔽是關鍵點原地消失），不是語意模型。
+#   那條規則還沒實作（`bed_occupancy` 仍標在第二階段）。
 LABEL_ZH = {
     NONE: "",
     UNKNOWN: "原因未知",
-    NO_PERSON: "離床",
-    PERSON_NOT_PATIENT: "床上無人",
+    NO_PERSON: "偵測不到人",
+    PERSON_NOT_PATIENT: "床上未辨識到病人",
     LOW_LIGHT: "光線不足",
     OTHER_PERSON: "他人遮擋",
     OCCLUDED: "遮蔽·未分類",
+}
+
+# 簡報與護理站介面都是英文，所以英文標籤也要一致地「只描述觀測」。
+LABEL_EN = {
+    NONE: "",
+    UNKNOWN: "cause unknown",
+    NO_PERSON: "no person detected",      # 不是 "out of bed"
+    PERSON_NOT_PATIENT: "patient not identified in bed",
+    LOW_LIGHT: "insufficient light",
+    OTHER_PERSON: "occluded by another person",
+    OCCLUDED: "occluded, unclassified",
 }
 
 # 「暗」的門檻（0–255 的平均亮度）。
@@ -117,9 +139,14 @@ def classify(meta: Optional[dict], luma: Optional[float] = None,
     return OCCLUDED
 
 
-def label(cause: str) -> str:
-    """給 UI 用的中文標籤。未知代碼原樣回傳，不要吞掉。"""
-    return LABEL_ZH.get(cause, cause)
+def label(cause: str, lang: str = "zh") -> str:
+    """給 UI 用的標籤。未知代碼原樣回傳，不要吞掉。
+
+    lang="en" 給英文（簡報與護理站介面用）。
+    兩種語言都只描述**觀測到什麼**，不描述推論 —— 見 LABEL_ZH 上方的說明。
+    """
+    table = LABEL_EN if lang == "en" else LABEL_ZH
+    return table.get(cause, cause)
 
 
 def histogram(causes) -> dict[str, int]:

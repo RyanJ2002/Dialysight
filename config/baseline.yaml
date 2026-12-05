@@ -9,6 +9,9 @@ inference:
   device: cpu
   imgsz: 640
   conf: 0.25
+  # ★ 必須與 default.yaml 相同。兩組的輸入幀率不同的話，對照實驗
+  #   比的就不是「時序層的差異」，而是「餵進去的東西不一樣」。
+  target_fps: 10.0
 
 filter:
   min_confidence: 0.5

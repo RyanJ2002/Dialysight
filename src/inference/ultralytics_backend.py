@@ -31,6 +31,7 @@ class UltralyticsBackend(InferenceBackend):
             ) from e
 
         ic = cfg["inference"]
+        self._init_pacing(ic)            # 輸入節流，見 base._init_pacing
         self.model = YOLO(ic.get("model", "yolov8s-pose.pt"))
         self.device = ic.get("device", "cpu")
         self.imgsz = int(ic.get("imgsz", 640))

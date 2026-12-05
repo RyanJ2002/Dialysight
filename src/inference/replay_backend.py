@@ -53,6 +53,9 @@ class ReplayBackend(InferenceBackend):
         self.video_path = payload.get("video_path")
         self._frames: list[dict] = payload["frames"]
         self._index = {fr["frame_idx"]: fr for fr in self._frames}
+        # replay 也要節流 —— 驗證路徑必須跟部署路徑用同一個幀率，
+        # 不然「我們驗過 10 FPS」這句話驗的不是會上線的那個東西。
+        self._init_pacing(cfg["inference"])
 
     def infer(self, frame, frame_idx: int, timestamp: float) -> FrameObservation:
         rec = self._index.get(frame_idx)
@@ -76,13 +79,18 @@ class ReplayBackend(InferenceBackend):
         import cv2
 
         cap = cv2.VideoCapture(str(source)) if source else None
+        gate = self._pacer()
         try:
             for rec in self._frames:
                 frame = None
                 if cap is not None:
+                    # 影片要**每格都讀**，不然影像會跟關鍵點脫拍 ——
+                    # 節流只決定哪些格往下送，不決定讀不讀。
                     ok, frame = cap.read()
                     if not ok:
                         frame = None
+                if not gate(rec["timestamp"]):
+                    continue
                 yield FrameObservation(
                     frame_idx=rec["frame_idx"],
                     timestamp=rec["timestamp"],

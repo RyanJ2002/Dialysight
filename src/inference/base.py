@@ -151,6 +151,56 @@ class InferenceBackend(ABC):
         """
         ...
 
+    # 輸入節流的目標幀率。None = 處理每一格（舊行為）。
+    # 由 _init_pacing() 從 config 的 inference.target_fps 讀進來。
+    target_fps: Optional[float] = None
+    # 影片放完是否從頭再放（長時間負載量測用）。預設關閉。
+    loop_source: bool = False
+
+    def _init_pacing(self, ic: dict) -> None:
+        """讀取輸入節流設定。各後端在 __init__ 裡呼叫。
+
+        ★ 這個存在的理由是一個量到的失效模式，不是效能調校。
+
+          偵測正確性對幀率**不單調**：demo.mp4 在 10、12、13、14 FPS 下
+          都正確複現原生結果（慢 1 + 快 2），但 13.78、15、18.42 FPS 會
+          多出一個偽陽性。14 乾淨、13.78 不乾淨 —— 1.6% 的差異就翻轉結果。
+
+          而 13.78 正是 8 路並行時每條管線的處理能力。所以如果攝影機送
+          30 FPS 而系統只處理得動 13.78，它就會以某種未指定的模式丟格，
+          有效幀率落在會誤報的那個值上。**負載一變，有效幀率就漂移。**
+
+          所以輸入必須以一個「驗證過的」目標幀率確定性地取樣，而不是
+          「處理拿到的每一格、來不及就丟」。
+        """
+        v = ic.get("target_fps") if ic else None
+        self.target_fps = float(v) if v else None
+        # 影片放完是否從頭再放。長時間負載量測要開；一般分析不要開，
+        # 不然 stream() 永遠不會結束。
+        self.loop_source = bool(ic.get("loop_source", False)) if ic else False
+
+    def _pacer(self):
+        """回傳一個 gate(timestamp) -> bool，依時間戳確定性地取樣。
+
+        用時間戳而非牆鐘，所以錄影與即時攝影機的行為一致，
+        而且同一支影片每次跑都取到同一批影格（可重現）。
+        """
+        if not self.target_fps:
+            return lambda ts: True
+        step = 1.0 / self.target_fps
+        state = {"due": None}
+
+        def gate(ts: float) -> bool:
+            if state["due"] is None:        # 第一格定錨
+                state["due"] = ts + step
+                return True
+            if ts < state["due"] - 1e-9:
+                return False
+            state["due"] += step
+            return True
+
+        return gate
+
     def stream(self, source):
         """對影片或攝影機串流逐格推論，產生 FrameObservation。
 
@@ -159,19 +209,53 @@ class InferenceBackend(ABC):
         """
         import cv2
 
-        cap = cv2.VideoCapture(str(source) if not isinstance(source, int) else source)
+        src = str(source) if not isinstance(source, int) else source
+        cap = cv2.VideoCapture(src)
         if not cap.isOpened():
             raise RuntimeError(f"無法開啟影片來源：{source}")
 
         fps = cap.get(cv2.CAP_PROP_FPS) or 30.0
+        gate = self._pacer()
         idx = 0
         try:
             while True:
                 ok, frame = cap.read()
                 if not ok:
-                    break
-                yield self.infer(frame, idx, idx / fps)
+                    # ★ 循環播放（inference.loop_source）。
+                    #
+                    #   長時間負載量測需要這個。沒有它的話，影片放完
+                    #   worker 就停了 —— 一個 300 秒預算搭配 78 秒的片，
+                    #   那一路 58 秒就離場（節流到 10 FPS 後），於是負載
+                    #   從 N 路衰減到 1 路，而「合計吞吐」變成把不同時長
+                    #   的每路相加，不是穩態值。
+                    #   實際踩過：24 段 × 300 秒的設定，每段只有 153 秒，
+                    #   而 demo.mp4 那一路因為最後獨佔整張卡跑出 19.69 FPS，
+                    #   其他路都只有 13–15。
+                    #
+                    #   時間戳**繼續往前累加**，不從 0 重來 —— 時序層靠
+                    #   時間戳決定窗與等待，時間倒退會讓它整個錯亂。
+                    #   所以這等同於一台一直在送影像的攝影機。
+                    if not getattr(self, "loop_source", False):
+                        break
+                    cap.release()
+                    cap = cv2.VideoCapture(src)
+                    if not cap.isOpened():
+                        break
+                    ok, frame = cap.read()
+                    if not ok:                 # 空檔案，別無限迴圈
+                        break
+                ts = idx / fps
+                i = idx
                 idx += 1
+                # ★ 在 infer() **之前**就丟掉 —— 推論完才丟等於白跑，
+                #   吞吐一點都不會省。
+                if not gate(ts):
+                    continue
+                # frame_idx 保持**原始影片**的編號，不重新編號 ——
+                # 這樣 dump 還對得回原片，兩個後端的 dump 也還對得起來。
+                # 循環時 idx 會超過原片長度，那是刻意的：它代表
+                # 「連續串流的第 i 格」，而不是「檔案裡的第 i 格」。
+                yield self.infer(frame, i, ts)
         finally:
             cap.release()
 
