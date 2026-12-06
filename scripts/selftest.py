@@ -1256,6 +1256,175 @@ def test_pacing() -> bool:
     return True
 
 
+def test_rate_audit() -> bool:
+    section("18. 幀率稽核 ★ 時間戳是合成的，即時來源會騙人")
+
+    import contextlib
+    import io
+    import time as _time
+
+    from src.inference.base import InferenceBackend
+
+    # 為什麼有這一節 —— 兩個不同的問題，第二個比較嚴重。
+    #
+    # 一、節流的意義是「幀率是選定的，不是負載決定的」。那就要有東西去確認
+    #     交付出來的真的是選定那個值（A4：13.78 會多報一次，10 不會）。
+    #
+    # 二、★ stream() 的時間戳是 `idx / fps`，**合成值**。對檔案是對的，而且
+    #     刻意如此（可重現）。但對攝影機它假設每一格都被讀到 —— 主機跟不上
+    #     而驅動丟格時，idx 走得比真實時間慢，合成時間戳就落後於真實時間。
+    #     時序層的 1 秒進入、5 秒確認、60 秒與 15 分鐘窗全部建在那上面：
+    #     丟一半的影格，「5 秒確認」實際上變 10 秒，而系統不會說。
+    #     所有既有數字都來自檔案，所以這個失效模式從來沒有被量到過。
+
+    class Bare(InferenceBackend):
+        def infer(self, frame, frame_idx, timestamp):      # 不會被呼叫
+            raise AssertionError
+        def __init__(self, target=None):
+            self.target_fps = target
+            self.loop_source = False
+
+    def feed(bk, a, n=100, step=0.1):
+        for i in range(n):
+            bk._audit_tick(a, i * step)
+        return a
+
+    bk = Bare(target=10.0)
+
+    record("攝影機編號認得出是即時來源 ★",
+           bk._audit(0)["live"] is True and bk._audit("3")["live"] is True,
+           "int 與全數字字串都是攝影機（dump_keypoints 也是這樣判的）")
+    record("影片檔不是即時來源",
+           bk._audit("data/clips/demo.mp4")["live"] is False,
+           "檔案跑得比真實時間快，拿牆鐘去比會一直誤報")
+    record("樣本不足時不回報",
+           bk.audit_state(bk._audit("f.mp4")) == {},
+           "不要用 1 個樣本算幀率")
+
+    # ---- 有效幀率算得對，而且在容許範圍內不吵 ----
+    err = io.StringIO()
+    with contextlib.redirect_stderr(err):
+        a = feed(bk, bk._audit("f.mp4"))
+    st = bk.audit_state(a)
+    record("有效幀率由時間戳算出", st.get("effective_fps") == 10.0,
+           f"100 格橫跨 9.9 秒 → {st.get('effective_fps')} FPS")
+    record("符合目標時不警告", err.getvalue() == "",
+           "正常情況要安靜，不然警告會被當成背景噪音")
+
+    # ---- 偏離目標就警告，而且只警告一次 ----
+    bad = Bare(target=13.78)                 # 交付 10，目標 13.78 → 偏 27%
+    err = io.StringIO()
+    with contextlib.redirect_stderr(err):
+        a = feed(bad, bad._audit("f.mp4"), n=300)
+    msg = err.getvalue()
+    record("偏離目標會警告 ★", "[rate]" in msg and "13.78" in msg,
+           msg.strip().splitlines()[0][:52] if msg else "（沒有警告）")
+    record("同一個問題只講一次", msg.count("有效幀率") == 1,
+           f"300 格 → {msg.count('有效幀率')} 次（每 100 格檢查一次）")
+
+    # ---- ★ 牆鐘比對：只對即時來源，而且要抓到丟格 ----
+    err = io.StringIO()
+    with contextlib.redirect_stderr(err):
+        a = bk._audit(0)
+        a["wall0"] = _time.monotonic() - 10.0      # 牆鐘走了 10 秒
+        feed(bk, a)                                # 時間戳走了 9.9 秒
+    record("即時來源・時間戳跟得上牆鐘 → 不警告",
+           "時間戳走了" not in err.getvalue(),
+           "9.9 秒對 10.0 秒，比值 0.99")
+
+    err = io.StringIO()
+    with contextlib.redirect_stderr(err):
+        a = bk._audit(0)
+        a["wall0"] = _time.monotonic() - 20.0      # 牆鐘走了 20 秒
+        feed(bk, a)                                # 時間戳只走了 9.9 秒
+    record("即時來源・丟掉一半影格 → 警告 ★",
+           "時間戳走了" in err.getvalue(),
+           "9.9 秒對 20.0 秒 —— 「5 秒確認」實際上是 10 秒")
+    st = bk.audit_state(a)
+    record("比值進得了 meta", abs(st.get("ts_per_wall", 1) - 0.495) < 0.02,
+           f"ts_per_wall={st.get('ts_per_wall')}（< 1 代表時間戳落後）")
+
+    err = io.StringIO()
+    with contextlib.redirect_stderr(err):
+        a = bk._audit("f.mp4")
+        a["wall0"] = _time.monotonic() - 20.0
+        feed(bk, a)
+    record("檔案來源不做牆鐘比對 ★", "時間戳走了" not in err.getvalue(),
+           "檔案本來就跑得比真實時間快，比了只會天天誤報")
+
+    return True
+
+
+def test_clip_resolution() -> bool:
+    section("19. 素材解析 ★ 不可以安靜地換掉一支影片")
+
+    import importlib.util
+    import tempfile
+
+    here = Path(__file__).resolve().parent
+    spec = importlib.util.spec_from_file_location(
+        "_rc", str(here / "run_clips.py"))
+    rc = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(rc)
+
+    # 為什麼有這一節：12/06 補拍的 clip4_lowlight2.mp4 讓 `clip4` 這個前綴
+    # 同時命中兩支影片。舊的 find_clip 回 sorted(hits)[0]，而 '.' < '2'，
+    # 所以它**剛好**還是回舊的那支 —— 簡報 clip4 那一列的數字是靠 ASCII
+    # 排序湊巧沒錯的。而且前綴比對解不開這一組：`clip4_lowlight` 本身
+    # 也是 `clip4_lowlight2.mp4` 的前綴。
+
+    with tempfile.TemporaryDirectory() as td:
+        d = Path(td)
+        for n in rc.FILES.values():
+            (d / n).write_bytes(b"")
+
+        hit = {k: (find.name if (find := rc.find_clip(k, d)) else None)
+               for k in rc.FILES}
+        record("每個 key 都解析到指定的那支檔案",
+               all(hit[k] == v for k, v in rc.FILES.items()),
+               f"clip4 → {hit['clip4']}　clip6 → {hit['clip6']}")
+        record("clip4 與 clip4_lowlight2 不互相搶 ★",
+               hit["clip4"] == "clip4_lowlight.mp4"
+               and hit["clip6"] == "clip4_lowlight2.mp4",
+               "明確指定，不靠排序 —— 簡報第 8 頁那一列就是這支")
+
+        record("每個 key 都在 FILES 裡",
+               all(k in rc.FILES for k, _, _ in rc.CLIPS),
+               f"{len(rc.CLIPS)} 支片，{len(rc.FILES)} 個檔名")
+
+        # 前綴比對本來就解不開的那一組 → 必須丟例外，不可以挑一支
+        try:
+            rc.find_clip("clip4_lowlight", d)
+            ok = False
+        except rc.AmbiguousClip:
+            ok = True
+        record("前綴多重命中丟 AmbiguousClip ★", ok,
+               "clip4_lowlight 命中兩支 —— 寧可停下來也不要猜")
+
+        # 改名後的退路：精確檔名不在，前綴只命中一支 → 可以用
+        (d / "clip1_drift.mp4").rename(d / "clip1_drift_v2.mp4")
+        got = rc.find_clip("clip1", d)
+        record("檔案被改名時退回前綴比對",
+               got is not None and got.name == "clip1_drift_v2.mp4",
+               "只命中一支時沿用，不要逼人改程式")
+
+        (d / "clip1_drift_v3.mp4").write_bytes(b"")
+        try:
+            rc.find_clip("clip1", d)
+            ok = False
+        except rc.AmbiguousClip:
+            ok = True
+        record("改名後命中兩支也要丟例外", ok, "退路一樣不猜")
+
+        (d / "clip4_lowlight.mp4").unlink()
+        (d / "clip4_lowlight2.mp4").unlink()
+        record("檔案不在時回 None 而不是丟例外",
+               rc.find_clip("clip4", d) is None,
+               "「沒拍」和「有兩支」是不同的問題，呼叫端要分得開")
+
+    return True
+
+
 def main() -> None:
     print("=" * 62)
     print("  DialySight 自我測試 — 不需要影片，不需要硬體")
@@ -1267,7 +1436,7 @@ def main() -> None:
               test_color, test_sink, test_pipeline_end_to_end,
               test_render, test_report, test_records, test_cause,
               test_subject_wiring, test_arm_vector, test_shared_vdevice,
-              test_pacing]
+              test_pacing, test_rate_audit, test_clip_resolution]
     all_ok = True
     for fn in checks:
         try:

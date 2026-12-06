@@ -14,6 +14,8 @@
 
 from __future__ import annotations
 
+import sys
+import time
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 from enum import IntEnum
@@ -179,6 +181,97 @@ class InferenceBackend(ABC):
         # 不然 stream() 永遠不會結束。
         self.loop_source = bool(ic.get("loop_source", False)) if ic else False
 
+    # 稽核的容許範圍。超出就警告一次（不改行為，只說）。
+    RATE_TOL = 0.05        # 有效幀率對 target_fps 的容許偏差
+    CLOCK_TOL = 0.10       # 即時來源：合成時間戳對牆鐘的容許偏差
+
+    def _audit(self, source) -> dict:
+        """回傳一個稽核狀態，由 stream() 每 100 格更新一次。
+
+        ★ 這支稽核回答兩個不同的問題，第二個比較嚴重。
+
+        ----------------------------------------------------------------
+        一、有效幀率是不是我們選的那個
+        ----------------------------------------------------------------
+        A4 量到偵測正確性對幀率**不單調**：10／12／13／14 FPS 乾淨，
+        13.78／15／18.42 會多一個偽陽性。而 13.78 正是 8 路不節流時
+        每路的落點。節流的意義就是「幀率是選定的，不是負載決定的」——
+        那就要有東西去確認它真的是選定的那個值。
+
+        ----------------------------------------------------------------
+        二、★ 即時來源的時間戳會不會在騙人
+        ----------------------------------------------------------------
+        `stream()` 的時間戳是 `idx / fps` —— **合成值**，不是牆鐘。
+        對檔案這是對的（而且是刻意的：可重現，不受機器快慢影響）。
+
+        但對攝影機，這個式子假設「相機產生的每一格都被 cap.read() 讀到」。
+        主機跟不上、驅動緩衝溢出而丟格時，idx 前進得比真實時間慢，於是
+        合成時間戳**落後於真實時間**。而時序層的 1 秒進入、5 秒確認、
+        60 秒與 15 分鐘窗全部建在那個時間基準上：
+
+            丟掉一半的相機影格 → 「5 秒確認」實際上是 10 秒
+            → 告警延遲加倍，而系統不會說，日誌看起來也完全正常。
+
+        這是**沒有量過**的失效模式：所有既有數字都來自檔案，
+        而檔案不會有這個問題。8 床最終要接 8 支相機，所以要在現場之前量到。
+
+        這裡刻意只量不修。改時間基準（改用牆鐘）會動到每一個已經量過的
+        數字，而離決賽只剩幾天。先知道有沒有偏，再決定要不要改。
+        """
+        live = isinstance(source, int) or str(source).isdigit()
+        return {"live": live, "n": 0, "ts0": None, "ts": None,
+                "wall0": time.monotonic(), "warned": set()}
+
+    def _audit_tick(self, a: dict, ts: float) -> None:
+        a["n"] += 1
+        if a["ts0"] is None:
+            a["ts0"] = ts
+        a["ts"] = ts
+        if a["n"] % 100 or a["n"] < 100:
+            return
+
+        span = a["ts"] - a["ts0"]
+        if span <= 0:
+            return
+        eff = (a["n"] - 1) / span
+
+        if self.target_fps and "rate" not in a["warned"]:
+            drift = abs(eff - self.target_fps) / self.target_fps
+            if drift > self.RATE_TOL:
+                a["warned"].add("rate")
+                print(f"[rate] ⚠ 有效幀率 {eff:.2f} FPS，目標 "
+                      f"{self.target_fps:.2f}（偏 {drift * 100:.1f}%）—— "
+                      f"偵測正確性對幀率不單調，這個值沒有被驗證過",
+                      file=sys.stderr, flush=True)
+
+        # 牆鐘比對只對即時來源有意義。檔案跑得比真實時間快，那是正常的。
+        if a["live"] and "clock" not in a["warned"]:
+            wall = time.monotonic() - a["wall0"]
+            if wall > 1.0:
+                ratio = span / wall
+                if abs(ratio - 1.0) > self.CLOCK_TOL:
+                    a["warned"].add("clock")
+                    print(f"[rate] ⚠ 時間戳走了 {span:.1f} 秒，牆鐘走了 "
+                          f"{wall:.1f} 秒（比值 {ratio:.2f}）—— "
+                          f"相機影格被丟掉了，時序層的窗與確認時間"
+                          f"都建在這個偏掉的時間基準上",
+                          file=sys.stderr, flush=True)
+
+    def audit_state(self, a: dict) -> dict:
+        """稽核結果，給 meta 與收尾摘要用。沒有足夠樣本時回空的。"""
+        if not a or a["ts0"] is None or a["n"] < 2:
+            return {}
+        span = a["ts"] - a["ts0"]
+        out: dict = {"delivered": a["n"]}
+        if span > 0:
+            out["effective_fps"] = round((a["n"] - 1) / span, 4)
+        if a["live"]:
+            wall = time.monotonic() - a["wall0"]
+            if wall > 0:
+                out["wall_s"] = round(wall, 2)
+                out["ts_per_wall"] = round(span / wall, 4)
+        return out
+
     def _pacer(self):
         """回傳一個 gate(timestamp) -> bool，依時間戳確定性地取樣。
 
@@ -216,6 +309,8 @@ class InferenceBackend(ABC):
 
         fps = cap.get(cv2.CAP_PROP_FPS) or 30.0
         gate = self._pacer()
+        audit = self._audit(source)
+        self._last_audit = audit        # 收尾摘要讀得到（見 audit_state）
         idx = 0
         try:
             while True:
@@ -251,6 +346,7 @@ class InferenceBackend(ABC):
                 #   吞吐一點都不會省。
                 if not gate(ts):
                     continue
+                self._audit_tick(audit, ts)
                 # frame_idx 保持**原始影片**的編號，不重新編號 ——
                 # 這樣 dump 還對得回原片，兩個後端的 dump 也還對得起來。
                 # 循環時 idx 會超過原片長度，那是刻意的：它代表

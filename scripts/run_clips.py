@@ -60,7 +60,38 @@ CLIPS = [
     ("clip3", "第二人進場", "病人判別（需 subject.enabled: true）"),
     ("clip4", "關燈低光", "校正 dark_luma"),
     ("clip5", "安靜對照", "不可以有任何告警"),
+    # clip4 跑出 0% 不可信影格，而且中位亮度 75 —— 關了燈但畫面不暗，
+    # 所以 dark_luma 一次都沒被查詢到，門檻到現在還是未標定的 40.0。
+    # 這支是為了那件事補拍的，判讀要先看 calibrate_luma.py 的亮度分布。
+    ("clip6", "更暗的低光", "校正 dark_luma（clip4 不夠暗）"),
 ]
+
+# key → data/clips/ 裡的精確檔名。
+#
+# ⚠️ 這張表是為了一個具體的失效加上來的，不是為了整潔。
+#
+#   原本用 key 當前綴去 glob（`clip4*.mp4`），而 12/06 補拍的
+#   `clip4_lowlight2.mp4` 讓 `clip4` 這個前綴同時命中兩支影片。
+#   舊的 find_clip 回 sorted(hits)[0]，而 '.'(0x2E) < '2'(0x32)，
+#   所以它**剛好**還是回 clip4_lowlight.mp4 —— 簡報第 8 頁 clip4 那一列
+#   （2 → 1、峰值 0.1836）是靠 ASCII 排序湊巧沒錯的。
+#   再補一支 `clip4_a.mp4` 之類的檔名就會換人，而且不會有任何錯誤訊息，
+#   只會讓某一列數字悄悄變成另一支影片的結果。
+#
+#   注意前綴比對**根本解不開**這一組：`clip4_lowlight` 本身也是
+#   `clip4_lowlight2.mp4` 的前綴。所以只能用精確檔名。
+FILES = {
+    "clip1": "clip1_drift.mp4",
+    "clip2": "clip2_blanket.mp4",
+    "clip3": "clip3_second_person.mp4",
+    "clip4": "clip4_lowlight.mp4",
+    "clip5": "clip5_quiet.mp4",
+    "clip6": "clip4_lowlight2.mp4",      # 檔名沿用拍攝者的命名，不改他的檔
+}
+
+
+class AmbiguousClip(ValueError):
+    """一個名稱命中多支影片。不要猜，讓呼叫端把它當成這一列的錯誤。"""
 
 
 def subject_tally(frames: list[dict]) -> dict | None:
@@ -94,7 +125,34 @@ def subject_tally(frames: list[dict]) -> dict | None:
 
 
 def find_clip(name: str, clips_dir: Path) -> Path | None:
+    """key → 影片路徑。精確檔名優先，前綴比對只是改名後的退路。
+
+    多重命中會丟 AmbiguousClip —— 見 FILES 上方的說明。
+    「安靜地換掉一支片」不會報錯，只會讓表上某一列變成另一支影片的結果，
+    所以這裡寧可停下來。
+    """
+    exact = FILES.get(name)
+    if exact:
+        p = clips_dir / exact
+        if p.is_file():
+            return p
+        # 檔案被改名了。退回前綴比對，但仍然不猜。
+        stem = exact[:-4] if exact.endswith(".mp4") else exact
+        hits = sorted(clips_dir.glob(f"{stem}*.mp4"))
+        if len(hits) == 1:
+            print(f"    （{exact} 不在，改用 {hits[0].name}）")
+            return hits[0]
+        if len(hits) > 1:
+            raise AmbiguousClip(
+                f"{name}：{exact} 不在，而前綴 '{stem}' 命中 "
+                f"{'、'.join(h.name for h in hits)} —— 改 FILES 指定要哪一支")
+        return None
+
     hits = sorted(clips_dir.glob(f"{name}*.mp4"))
+    if len(hits) > 1:
+        raise AmbiguousClip(
+            f"{name} 命中 {'、'.join(h.name for h in hits)} —— "
+            f"把它加進 FILES 並指定精確檔名")
     return hits[0] if hits else None
 
 
@@ -180,10 +238,16 @@ def main() -> None:
     for name, zh, question in CLIPS:
         if args.only and name != args.only:
             continue
-        video = find_clip(name, clips_dir)
         print(f"\n--- {name} {zh} —— {question}")
+        try:
+            video = find_clip(name, clips_dir)
+        except AmbiguousClip as e:
+            print(f"    ✗ {e}")
+            rows.append({"clip": name, "zh": zh, "error": str(e)[:200]})
+            continue
         if video is None:
-            print(f"    ✗ 找不到 {clips_dir}/{name}*.mp4")
+            want = FILES.get(name, f"{name}*.mp4")
+            print(f"    ✗ 找不到 {clips_dir}/{want}")
             rows.append({"clip": name, "zh": zh, "error": "找不到影片"})
             continue
         print(f"    {video.name}")
