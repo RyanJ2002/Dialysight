@@ -89,3 +89,4 @@ desktop.ini
 models/
 *.hef
 hailort.log
+results/events_*.jsonl 

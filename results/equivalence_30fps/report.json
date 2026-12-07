@@ -1,0 +1,524 @@
+{
+  "cpu": "results\\equivalence\\cpu.json",
+  "hailo": "results\\equivalence\\hailo.json",
+  "video": "data\\clips\\demo.mp4",
+  "fps": 29.998386825855356,
+  "dims": [
+    720,
+    1280
+  ],
+  "keypoints": {
+    "frames_cpu": 9019,
+    "frames_hailo": 9019,
+    "frames_shared": 9019,
+    "frame_count_match": true,
+    "keypoints_compared": 153323,
+    "both_valid": 148682,
+    "validity_flips": 136,
+    "validity_flip_pct": 0.089,
+    "px_scale": 1280,
+    "dims": [
+      720,
+      1280
+    ],
+    "all17": {
+      "n": 148682,
+      "median_norm": 0.006176,
+      "p95_norm": 0.016786,
+      "max_norm": 0.34689,
+      "median_px": 7.91,
+      "p95_px": 21.49,
+      "max_px": 444.02
+    },
+    "feature_kps": {
+      "n": 52476,
+      "median_norm": 0.007438,
+      "p95_norm": 0.017211,
+      "max_norm": 0.34689,
+      "median_px": 9.52,
+      "p95_px": 22.03,
+      "max_px": 444.02
+    },
+    "conf_abs_diff": {
+      "median": 0.0016,
+      "p95": 0.0719
+    }
+  },
+  "arms": {
+    "dialysight": {
+      "config": "config\\default.yaml",
+      "primary_feature": "arm_displacement",
+      "series": {
+        "frames": 9019,
+        "feature": {
+          "n": 8519,
+          "median": 0.002163,
+          "p95": 0.013055,
+          "max": 0.14657
+        },
+        "deviation": {
+          "n": 7618,
+          "median": 0.001827,
+          "p95": 0.016751,
+          "max": 0.137865
+        }
+      },
+      "events": {
+        "cpu_count": 3,
+        "hailo_count": 3,
+        "count_match": true,
+        "matched": 3,
+        "identical": true,
+        "tolerance_s": 1.0,
+        "max_dt_start": 0.23,
+        "median_dt_start": 0.07,
+        "pairs": [
+          {
+            "channel": "fast",
+            "feature": "arm_displacement",
+            "cpu_start": 137.37,
+            "hailo_start": 137.14,
+            "dt_start": 0.23,
+            "dt_end": 0.23,
+            "dpeak": 0.017
+          },
+          {
+            "channel": "fast",
+            "feature": "arm_displacement",
+            "cpu_start": 276.41,
+            "hailo_start": 276.48,
+            "dt_start": 0.07,
+            "dt_end": 0.07,
+            "dpeak": 0.0134
+          },
+          {
+            "channel": "slow",
+            "feature": "arm_displacement",
+            "cpu_start": 277.11,
+            "hailo_start": 277.11,
+            "dt_start": 0.0,
+            "dt_end": 0.03,
+            "dpeak": 0.0154
+          }
+        ],
+        "cpu_only": [],
+        "hailo_only": []
+      },
+      "cpu_summary": {
+        "alerts": 3,
+        "alerts_slow": 1,
+        "alerts_fast": 2
+      },
+      "hailo_summary": {
+        "alerts": 3,
+        "alerts_slow": 1,
+        "alerts_fast": 2
+      }
+    },
+    "baseline": {
+      "config": "config\\baseline.yaml",
+      "primary_feature": "arm_displacement",
+      "series": {
+        "frames": 9019,
+        "feature": {
+          "n": 8519,
+          "median": 0.002508,
+          "p95": 0.014222,
+          "max": 0.164579
+        },
+        "deviation": {
+          "n": 7618,
+          "median": 0.002585,
+          "p95": 0.016729,
+          "max": 0.15867
+        }
+      },
+      "events": {
+        "cpu_count": 29,
+        "hailo_count": 37,
+        "count_match": false,
+        "matched": 24,
+        "identical": false,
+        "tolerance_s": 1.0,
+        "max_dt_start": 0.77,
+        "median_dt_start": 0.05,
+        "pairs": [
+          {
+            "channel": "baseline",
+            "feature": "arm_displacement",
+            "cpu_start": 136.11,
+            "hailo_start": 136.11,
+            "dt_start": 0.0,
+            "dt_end": 0.04,
+            "dpeak": 0.0248
+          },
+          {
+            "channel": "baseline",
+            "feature": "arm_displacement",
+            "cpu_start": 136.37,
+            "hailo_start": 136.37,
+            "dt_start": 0.0,
+            "dt_end": 0.03,
+            "dpeak": 0.0219
+          },
+          {
+            "channel": "baseline",
+            "feature": "arm_displacement",
+            "cpu_start": 137.14,
+            "hailo_start": 137.11,
+            "dt_start": 0.03,
+            "dt_end": 0.77,
+            "dpeak": 0.0408
+          },
+          {
+            "channel": "baseline",
+            "feature": "arm_displacement",
+            "cpu_start": 138.07,
+            "hailo_start": 138.37,
+            "dt_start": 0.3,
+            "dt_end": 2.87,
+            "dpeak": 0.0641
+          },
+          {
+            "channel": "baseline",
+            "feature": "arm_displacement",
+            "cpu_start": 143.67,
+            "hailo_start": 143.41,
+            "dt_start": 0.26,
+            "dt_end": 0.1,
+            "dpeak": 0.0321
+          },
+          {
+            "channel": "baseline",
+            "feature": "arm_displacement",
+            "cpu_start": 144.37,
+            "hailo_start": 144.41,
+            "dt_start": 0.04,
+            "dt_end": 0.0,
+            "dpeak": 0.0011
+          },
+          {
+            "channel": "baseline",
+            "feature": "arm_displacement",
+            "cpu_start": 144.51,
+            "hailo_start": 144.57,
+            "dt_start": 0.06,
+            "dt_end": 0.1,
+            "dpeak": 0.006
+          },
+          {
+            "channel": "baseline",
+            "feature": "arm_displacement",
+            "cpu_start": 164.91,
+            "hailo_start": 164.84,
+            "dt_start": 0.07,
+            "dt_end": 0.07,
+            "dpeak": 0.0261
+          },
+          {
+            "channel": "baseline",
+            "feature": "arm_displacement",
+            "cpu_start": 165.91,
+            "hailo_start": 165.94,
+            "dt_start": 0.03,
+            "dt_end": 0.06,
+            "dpeak": 0.0135
+          },
+          {
+            "channel": "baseline",
+            "feature": "arm_displacement",
+            "cpu_start": 167.24,
+            "hailo_start": 167.28,
+            "dt_start": 0.04,
+            "dt_end": 0.0,
+            "dpeak": 0.0154
+          },
+          {
+            "channel": "baseline",
+            "feature": "arm_displacement",
+            "cpu_start": 168.74,
+            "hailo_start": 168.81,
+            "dt_start": 0.07,
+            "dt_end": 0.06,
+            "dpeak": 0.0003
+          },
+          {
+            "channel": "baseline",
+            "feature": "arm_displacement",
+            "cpu_start": 168.88,
+            "hailo_start": 168.88,
+            "dt_start": 0.0,
+            "dt_end": 0.04,
+            "dpeak": 0.0299
+          },
+          {
+            "channel": "baseline",
+            "feature": "arm_displacement",
+            "cpu_start": 169.58,
+            "hailo_start": 169.54,
+            "dt_start": 0.04,
+            "dt_end": 0.36,
+            "dpeak": 0.0458
+          },
+          {
+            "channel": "baseline",
+            "feature": "arm_displacement",
+            "cpu_start": 172.84,
+            "hailo_start": 173.28,
+            "dt_start": 0.44,
+            "dt_end": 0.0,
+            "dpeak": 0.0151
+          },
+          {
+            "channel": "baseline",
+            "feature": "arm_displacement",
+            "cpu_start": 177.48,
+            "hailo_start": 177.48,
+            "dt_start": 0.0,
+            "dt_end": 0.03,
+            "dpeak": 0.0039
+          },
+          {
+            "channel": "baseline",
+            "feature": "arm_displacement",
+            "cpu_start": 177.64,
+            "hailo_start": 177.71,
+            "dt_start": 0.07,
+            "dt_end": 0.07,
+            "dpeak": 0.0506
+          },
+          {
+            "channel": "baseline",
+            "feature": "arm_displacement",
+            "cpu_start": 177.91,
+            "hailo_start": 178.11,
+            "dt_start": 0.2,
+            "dt_end": 0.14,
+            "dpeak": 0.0024
+          },
+          {
+            "channel": "baseline",
+            "feature": "arm_displacement",
+            "cpu_start": 178.11,
+            "hailo_start": 177.34,
+            "dt_start": 0.77,
+            "dt_end": 0.83,
+            "dpeak": 0.0308
+          },
+          {
+            "channel": "baseline",
+            "feature": "arm_displacement",
+            "cpu_start": 186.24,
+            "hailo_start": 186.24,
+            "dt_start": 0.0,
+            "dt_end": 0.04,
+            "dpeak": 0.0075
+          },
+          {
+            "channel": "baseline",
+            "feature": "arm_displacement",
+            "cpu_start": 186.68,
+            "hailo_start": 186.74,
+            "dt_start": 0.06,
+            "dt_end": 0.0,
+            "dpeak": 0.0198
+          },
+          {
+            "channel": "baseline",
+            "feature": "arm_displacement",
+            "cpu_start": 186.84,
+            "hailo_start": 186.84,
+            "dt_start": 0.0,
+            "dt_end": 0.0,
+            "dpeak": 0.0415
+          },
+          {
+            "channel": "baseline",
+            "feature": "arm_displacement",
+            "cpu_start": 276.41,
+            "hailo_start": 276.48,
+            "dt_start": 0.07,
+            "dt_end": 0.0,
+            "dpeak": 0.0049
+          },
+          {
+            "channel": "baseline",
+            "feature": "arm_displacement",
+            "cpu_start": 277.01,
+            "hailo_start": 276.98,
+            "dt_start": 0.03,
+            "dt_end": 10.47,
+            "dpeak": 0.0097
+          },
+          {
+            "channel": "baseline",
+            "feature": "arm_displacement",
+            "cpu_start": 295.15,
+            "hailo_start": 295.28,
+            "dt_start": 0.13,
+            "dt_end": 0.0,
+            "dpeak": 0.009
+          }
+        ],
+        "cpu_only": [
+          {
+            "channel": "baseline",
+            "feature": "arm_displacement",
+            "start": 138.54,
+            "end": 141.14,
+            "duration": 2.6,
+            "peak": 0.1603
+          },
+          {
+            "channel": "baseline",
+            "feature": "arm_displacement",
+            "start": 150.04,
+            "end": 150.11,
+            "duration": 0.07,
+            "peak": 0.1581
+          },
+          {
+            "channel": "baseline",
+            "feature": "arm_displacement",
+            "start": 150.17,
+            "end": 150.24,
+            "duration": 0.07,
+            "peak": 0.1572
+          },
+          {
+            "channel": "baseline",
+            "feature": "arm_displacement",
+            "start": 169.74,
+            "end": 169.88,
+            "duration": 0.13,
+            "peak": 0.2151
+          },
+          {
+            "channel": "baseline",
+            "feature": "arm_displacement",
+            "start": 187.14,
+            "end": 187.18,
+            "duration": 0.03,
+            "peak": 0.1798
+          }
+        ],
+        "hailo_only": [
+          {
+            "channel": "baseline",
+            "feature": "arm_displacement",
+            "start": 136.61,
+            "end": 136.64,
+            "duration": 0.03,
+            "peak": 0.1678
+          },
+          {
+            "channel": "baseline",
+            "feature": "arm_displacement",
+            "start": 137.01,
+            "end": 137.07,
+            "duration": 0.07,
+            "peak": 0.2143
+          },
+          {
+            "channel": "baseline",
+            "feature": "arm_displacement",
+            "start": 137.27,
+            "end": 138.34,
+            "duration": 1.07,
+            "peak": 0.2228
+          },
+          {
+            "channel": "baseline",
+            "feature": "arm_displacement",
+            "start": 142.31,
+            "end": 142.34,
+            "duration": 0.03,
+            "peak": 0.2029
+          },
+          {
+            "channel": "baseline",
+            "feature": "arm_displacement",
+            "start": 142.51,
+            "end": 142.54,
+            "duration": 0.03,
+            "peak": 0.2183
+          },
+          {
+            "channel": "baseline",
+            "feature": "arm_displacement",
+            "start": 143.21,
+            "end": 143.24,
+            "duration": 0.03,
+            "peak": 0.1853
+          },
+          {
+            "channel": "baseline",
+            "feature": "arm_displacement",
+            "start": 143.34,
+            "end": 143.37,
+            "duration": 0.03,
+            "peak": 0.2147
+          },
+          {
+            "channel": "baseline",
+            "feature": "arm_displacement",
+            "start": 144.74,
+            "end": 144.81,
+            "duration": 0.07,
+            "peak": 0.1937
+          },
+          {
+            "channel": "baseline",
+            "feature": "arm_displacement",
+            "start": 164.48,
+            "end": 164.58,
+            "duration": 0.1,
+            "peak": 0.1686
+          },
+          {
+            "channel": "baseline",
+            "feature": "arm_displacement",
+            "start": 165.04,
+            "end": 165.14,
+            "duration": 0.1,
+            "peak": 0.1766
+          },
+          {
+            "channel": "baseline",
+            "feature": "arm_displacement",
+            "start": 166.01,
+            "end": 166.04,
+            "duration": 0.03,
+            "peak": 0.1982
+          },
+          {
+            "channel": "baseline",
+            "feature": "arm_displacement",
+            "start": 170.91,
+            "end": 173.24,
+            "duration": 2.33,
+            "peak": 0.198
+          },
+          {
+            "channel": "baseline",
+            "feature": "arm_displacement",
+            "start": 277.05,
+            "end": 287.42,
+            "duration": 10.37,
+            "peak": 0.1635
+          }
+        ]
+      },
+      "cpu_summary": {
+        "alerts": 29,
+        "alerts_slow": 29,
+        "alerts_fast": 0
+      },
+      "hailo_summary": {
+        "alerts": 37,
+        "alerts_slow": 37,
+        "alerts_fast": 0
+      }
+    }
+  }
+}
