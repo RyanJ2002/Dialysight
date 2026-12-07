@@ -182,13 +182,20 @@ knees or ankles; that is normal, not occlusion. So a covered arm down-weights
 
 `src/temporal/cause.py` classifies *why* a frame could not be read, so the nurse station can
 say "bed 7, arm covered" instead of "bed 7, unreliable". Measured distribution over
-demo.mp4 and clip2 (521 unreliable frames):
+all seven clips (539 unreliable frames):
 
 | Cause | Frames | Share |
 |---|---|---|
-| `no_person` — no person detected | 488 | 93.5% |
-| `occluded_unclassified` — blanket, limb out of frame | 31 | 5.9% |
+| `no_person` — no person detected | 502 | 93.1% |
+| `occluded_unclassified` — blanket, limb out of frame | 31 | **5.8%** |
+| `low_light` | 3 | 0.6% |
 | `other_person_present` | 3 | 0.6% |
+
+`occluded_unclassified` is concentrated in one clip: 30 of those 31 frames are demo.mp4,
+where the subject rolls over and sits up, so limbs leave the frame and occlude each other.
+demo.mp4 alone is **24.0%** (30 / 125). Aggregating without it reads 0.2% — an order of
+magnitude lower and a different decision. `run_clips.py` therefore refuses to print a verdict
+unless the run covered every registered clip.
 
 **`no_person` used to be labelled "out of bed". That label was wrong and we removed it.**
 The system knows only that it cannot detect a person; it cannot distinguish an empty bed from
@@ -432,6 +439,7 @@ no confirmation window, no cooldown.
 | clip3 | Second person at the bed | 77.9 s | 780 | **0** | — | **0** | 0 / 0 | 0.00% |
 | clip4 | Dim room (mean luma 75/255) | 146.7 s | 1,468 | **2** | 7 | **1** | 1 / 0 | 0.00% |
 | clip5 | Quiet patient | 126.6 s | 1,267 | **0** | — | **0** | 0 / 0 | 0.00% |
+| clip6 | Genuine low light (luma 19.2) | 118.1 s | 1,182 | **15** | — | **1** | 1 / 0 | 1.93% |
 | Synthetic | `selftest.py` section 3 — any machine | — | — | **19** | — | **1** | — | — |
 
 **No headline percentage.** The reduction ranges from 50% to 97.8% across these clips, and on
@@ -442,9 +450,16 @@ clip4 the denominator is 2. Numerator and denominator for every row instead.
   it**. Thin.
 - **clip2** is where the fusion layer earns its keep: 46.11% of frames unreliable, and the
   count goes 1 → 0 because the system reports that it cannot see.
-- **clip4 is a dim room, not a low-light test.** Mean luma 75/255 and 0% unreliable frames,
-  so the `dark_luma` threshold was never even queried. A darker clip
-  (`clip4_lowlight2.mp4`, registered as `clip6`) was filmed on 6 Dec to calibrate it.
+- **clip4 is a dim room, not a low-light test.** Median luma 75/255 and 0% unreliable frames,
+  so the `dark_luma` threshold was never even queried.
+- **clip6 is the low-light test.** Median luma **19.21** (range 18.44–19.64), against 98.45
+  for clip5 under normal light — 100% of its frames fall below the 40.0 threshold. The slow
+  channel detected the real arm movement **0.74 s after it began** (ground truth 40 s, detected
+  40.74 s), once, against 15 alarms from the single threshold. Two caveats travel with it:
+  **24.52% of frames ran on degraded signal** (1.29% on demo.mp4), and the event never
+  resolved — it held to the end of the clip, 16 s past the end of the movement, so we cannot
+  say when it would have cleared. That is consistent with the 30 s cooldown that Stage I
+  flagged as un-retuned.
 
 ### Backend equivalence: the keypoints differ, the events do not
 
@@ -466,18 +481,19 @@ alarm noise; it absorbs the accelerator's numeric error and changes in sampling 
 
 ### Where the reduction comes from
 
-One mechanism at a time, on a single Hailo keypoint dump of demo.mp4 at 30 FPS — so the bed
-region and person selection are baked into the input and identical across every step.
+One mechanism at a time, on a single Hailo keypoint dump of demo.mp4 at the shipping 10 FPS —
+so the bed region and person selection are baked into the input and identical across every
+step. Reproduce with `python scripts/run_ablation.py --video data/clips/demo.mp4 --backend hailo`.
 
-| Configuration | Alarms | vs ① | This step |
-|---|---|---|---|
-| ① Single threshold, no smoothing | 37 | — | — |
-| ② + median smoothing, window 7 | 14 | −62.2% | **−23** |
-| ③ + hysteresis 0.15 / 0.10 | 12 | −67.6% | −2 |
-| ④ + 1 s enter · 5 s confirm | 1 | −97.3% | **−11** |
-| ⑤ + 30 s cooldown | 1 | −97.3% | 0 |
-| ⑥ + fusion layer | 1 | −97.3% | 0 |
-| ⑦ Full DialySight (+ fast channel) | 3 | −91.9% | **+2** |
+| Configuration | Alarms | vs ① | This step | At 30 FPS |
+|---|---|---|---|---|
+| ① Single threshold, no smoothing | 22 | — | — | 37 |
+| ② + median smoothing, window 7 | 6 | −72.7% | **−16** | 14 |
+| ③ + hysteresis 0.15 / 0.10 | 5 | −77.3% | −1 | 12 |
+| ④ + waiting: 1 s enter, 5 s confirm | 1 | −95.5% | **−4** | 1 |
+| ⑤ + 30 s cooldown | 1 | −95.5% | 0 | 1 |
+| ⑥ + fusion layer | 1 | −95.5% | 0 | 1 |
+| ⑦ Full DialySight (+ fast channel) | 3 | −86.4% | **+2** | 3 |
 
 **Two mechanisms do the work: smoothing and waiting.** Both act on the feature's time series,
 and the bed region is fixed across the comparison — so "the reduction comes from the judgement
@@ -490,8 +506,8 @@ Three limits that belong with the table:
   alarm is left after ④. The fusion layer's case is clip2.
 - **The fast channel is +2, not a reduction.** It is a detector, not a suppressor, and both
   clean catches on the Stage I footage came from it.
-- **Run at 30 FPS, not re-run at 10.** The ratios will differ; the ranking does not — we
-  checked the ordering at both rates.
+- **The ranking is the same at 30 FPS** (last column), so this decomposition is not an
+  artefact of the sampling rate. The ratios differ; the ordering does not.
 
 > A trap worth recording: `SingleThresholdStateMachine` reads *only* the threshold and ignores
 > enter/confirm/cooldown times. Our first attempt at this ablation added those parameters to it
@@ -503,41 +519,50 @@ Three limits that belong with the table:
 | | UGen300 | CPU, same host |
 |---|---|---|
 | **Claimed (measured)** | **8 beds × 10 FPS, 2 hours continuous, 29% headroom** | **2 beds** |
-| Upper bound from throughput | 10.3 beds (103.3 ÷ 10, zero headroom) | 2.9 beds |
-| Host CPU at saturation | **11–12%** | 100% |
+| Upper bound from throughput | 10.5 beds (104.7 ÷ 10, zero headroom) | 2.9 beds |
+| Host CPU at saturation | **11.6–12.0%** | 100% |
 
-Sustained run — 24 segments × 300 s, input throttled to 10 FPS, clips looped:
+Every row below is a **2-hour sustained measurement**: 24 segments × 300 s per stream count,
+input throttled to 10 FPS, clips looped. The card ran **12.1 hours continuously** across all
+six load levels — 144 segments, no failure, no restart.
+Reproduce with `python scripts/bench_streams.py --seconds 300 --repeat 24`.
+
+| Streams | Total FPS (mean) | Range | Per stream | Host CPU |
+|---|---|---|---|---|
+| 1 | 23.48 | 20.21–25.25 | 23.48 | ~9.6% |
+| 2 | 62.23 | 38.66–67.42 | **31.1** | ~10% |
+| 3 | 92.22 | 91.86–92.45 | **30.7** | ~11.1% |
+| 4 | 102.55 | 102.19–102.87 | 25.6 | ~12.1% |
+| 6 | 103.30 | 103.07–103.54 | 17.2 | ~11.9% |
+| **8** | **104.69** | 103.00–107.83 | 13.1 | ~11.8% |
+
+The 8-stream level in detail, since that is the claim:
 
 | Measure | Value |
 |---|---|
-| Segment 0 (cold) | 105.5 FPS |
-| Segments 1–23 | **103.1–103.9 FPS — a 0.8% band** |
-| First → last | −1.5% (including the cold segment) |
-| Lowest per stream | 12.88–13.19 FPS |
-| Host CPU | 11.4–12.3% throughout |
+| Mean over 24 segments (2.01 h) | **104.69 FPS** |
+| First 12 segments → last 12 | 105.23 → 104.16, **−1.0%** |
+| Lowest per stream, worst segment | **12.87 FPS** — 28.7% above the 10 FPS target |
+| Host CPU | 11.6–12.0% (two excursions to 17.0 and 20.0) |
+| Wall time per segment | 301.4–303.0 s — even, so the load really was 8-way |
 
-**Throughput changed 0.8% over the 115 minutes after warm-up.** That is the thermal claim,
-earned rather than assumed.
-
-The 60-second sweep below gives the *shape*; the sustained run above gives the *number*.
-Do not quote the sweep as steady state.
-
-| Streams | Hailo total | Hailo / stream | Hailo CPU | CPU total | CPU / stream | CPU load |
-|---|---|---|---|---|---|---|
-| 1 | 27.48 | 27.48 | 7.8% | 15.88 | 15.88 | 48% |
-| 2 | 61.81 | **30.91** | 9.2% | 21.14 | 10.57 | 99% |
-| 3 | 99.60 | **33.20** | 7.6% | 20.50 | 6.83 | 99% |
-| 4 | 109.68 | 27.42 | 8.0% | 18.49 | 4.62 | 100% |
-| 6 | 110.51 | 18.42 | 7.6% | 28.57 | 4.76 | 100% |
-| 8 | 110.22 | 13.78 | 7.2% | 28.81 | 3.60 | 100% |
+**Throughput fell 1.0% across two hours, with no monotonic decline** — segment 22 of 24 is the
+highest reading in the block. The two high readings coincide with host CPU excursions, i.e.
+other activity on a shared machine, not card behaviour. Thermal throttling looks like a
+downward ramp; there is none here.
 
 ★ **This is the argument for the accelerator, and it is not the single-stream ratio.**
-Per-stream speed *rises* on the UGen300 up to 3 streams — the card was waiting idle — while on
-CPU it *falls* from the first extra stream, because CPU is compute-bound and the work is being
-sliced thinner. The single-stream ratio is only **1.7×** (27.5 / 15.9) and a judge will compute
-that themselves; it understates the accelerator roughly fourfold, because one pipeline cannot
-keep the card busy. The bed-count ratio is **4×** (8 vs 2). An accelerator's value appears
-under parallel load — and a dialysis unit is nothing but parallel beds.
+Per-stream speed *rises* on the UGen300 from 1 to 2 streams (23.5 → 31.1, +32%) and holds
+through 3 — the card was waiting idle — while on CPU it *falls* from the first extra stream,
+because CPU is compute-bound and the work is being sliced thinner. A single-stream comparison
+understates the accelerator several-fold, because one pipeline cannot keep the card busy. The
+bed-count ratio is **4×** (8 vs 2). An accelerator's value appears under parallel load — and a
+dialysis unit is nothing but parallel beds.
+
+> **An earlier version of this table was wrong and is worth recording.** A 60-second sweep per
+> level read 27.48 / 61.81 / 99.60 / 109.68 / 110.51 / 110.22 FPS — higher than the sustained
+> figures at five of the six levels, because 60 seconds measures a cold card. We quoted 110.2
+> FPS as steady state before the sustained run existed. It is 104.69.
 
 The card also leaves the host alone: 11–12% at 8 beds, against 100% at 2 beds on CPU. The host
 still has to run the bedside screens, the nurse-station link and the records.
@@ -589,7 +614,8 @@ target. The audit also answers a second, sharper question — see below.
 | Slot M2_1 + board heatsink, cold | 55.45°C | — |
 | Same, 300 s sustained, single-stream inference | 85.35°C | 149.22 FPS |
 | Same, **4 h** sustained, single-stream inference | — | 142.97 FPS (−4.2%, ~2.06 M frames) |
-| **8 streams end-to-end, 2 h sustained** | — | **103.3 FPS** (0.8% over 115 min) |
+| **8 streams end-to-end, 2 h sustained** | — | **104.69 FPS** (−1.0% over 2.01 h) |
+| **All six load levels, back to back** | — | **12.1 h continuous**, 144 segments, no restart |
 
 **Cooling is not optional**: 115°C bare in slot M2_2, 85°C in M2_1 under the board heatsink
 while running 2.7× the throughput.
@@ -678,9 +704,9 @@ reason.
 
 | Stage I said | Measured | Why it changed |
 |---|---|---|
-| 16 beds per card (161 ÷ 10) | **8 beds** (run) · 10.3 upper bound | 161 FPS was the datasheet; end-to-end over 8 streams for 2 h is 103.3 FPS |
+| 16 beds per card (161 ÷ 10) | **8 beds** (run) · 10.5 upper bound | 161 FPS was the datasheet; end-to-end over 8 streams for 2 h is 103.3 FPS |
 | ~3 beds on CPU (100% ÷ 30.3%) | **2 beds** | Utilisation estimate replaced by a direct run on the same host |
-| 161 FPS | **103.3 FPS** (8 streams, 2 h) · 142.97 FPS (1 stream, 4 h) | Datasheet → measured |
+| 161 FPS | **104.69 FPS** (8 streams, 2 h) · 142.97 FPS (1 stream, 4 h) | Datasheet → measured |
 | AP 56.8 | **AP 56.3** | Checked against the Model Zoo configuration for Hailo-10H |
 | 2.5 W typical | **8.58 W** label rating | 3.3 V × 2.6 A on the card label; wall power not measured |
 | 29 → 3 (−89.7%) | **19 → 3** at 10 FPS · 29 → 3 at 30 FPS | Stage II ships a 10 FPS input throttle; both rates are on this page |
@@ -727,8 +753,13 @@ reason.
    phase; only `arm_displacement` produces events today
 10. **The bleeding discriminator is implemented but not validated.** It passes a synthetic test
     separating seepage from a red blanket by colour monotonicity; it is off by default
-11. **Low light is untested.** clip4 is a dim room (mean luma 75/255), not low light, and
-    `dark_luma: 40.0` is **provisional and uncalibrated** — it affects only the cause label
+11. **Low light is measured on one clip, and the threshold is not calibrated.** clip6 (median
+    luma 19.21) is a genuine low-light scene and detection held, but a single clip is not a
+    characterisation. `dark_luma: 40.0` now has measurement support — it sits inside a 78.6-wide
+    gap between the dark clip's p99 (19.60) and the lit clip's p01 (98.22), with 100% of dark
+    frames below it and 0% of lit frames — but **the midpoint of an n=2 gap is not the model's
+    failure boundary**, so this is support, not calibration. Finding the real boundary means
+    darkening a lit clip step by step until keypoint validity collapses; we have not done that
 12. **Throughput was measured from files, not live cameras.** 8 live capture streams cost host
     CPU differently, and the camera link itself is not chosen or measured. The benchmark decodes
     all 30 FPS and discards two thirds, so 103.3 FPS is conservative — but the host CPU figure
