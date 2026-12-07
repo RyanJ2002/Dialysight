@@ -1,0 +1,115 @@
+{
+  "thresholds": {
+    "slow_enter": 0.15,
+    "fast_amplitude": 0.12
+  },
+  "note": "慢通道吃偏離量、快通道吃 1 秒振幅，兩者量綱不同，不可互比",
+  "clips": {
+    "demo": {
+      "primary": "arm_displacement",
+      "frames": 3007,
+      "assessed": 2706,
+      "max_deviation": 0.2489,
+      "max_amplitude_1s": 0.1645,
+      "slow_events": [
+        {
+          "start": 277.31,
+          "peak": 0.2489
+        }
+      ],
+      "fast_events": [
+        {
+          "start": 137.11,
+          "peak": 0.1625
+        },
+        {
+          "start": 277.11,
+          "peak": 0.1667
+        }
+      ],
+      "unreliable_rate": 0.0462,
+      "zh": "完整情境（翻身・坐起）"
+    },
+    "clip1": {
+      "primary": "arm_displacement",
+      "frames": 1490,
+      "assessed": 1189,
+      "max_deviation": 0.1646,
+      "max_amplitude_1s": 0.0251,
+      "slow_events": [
+        {
+          "start": 93.63,
+          "peak": 0.1643
+        }
+      ],
+      "fast_events": [],
+      "unreliable_rate": 0.0,
+      "zh": "緩慢外移"
+    },
+    "clip2": {
+      "primary": "arm_displacement",
+      "frames": 1162,
+      "assessed": 861,
+      "max_deviation": 0.1093,
+      "max_amplitude_1s": 0.2016,
+      "slow_events": [],
+      "fast_events": [],
+      "unreliable_rate": 0.4611,
+      "zh": "被子遮蔽"
+    },
+    "clip3": {
+      "primary": "arm_displacement",
+      "frames": 780,
+      "assessed": 479,
+      "max_deviation": 0.0086,
+      "max_amplitude_1s": 0.0085,
+      "slow_events": [],
+      "fast_events": [],
+      "unreliable_rate": 0.0,
+      "zh": "第二人進場"
+    },
+    "clip4": {
+      "primary": "arm_displacement",
+      "frames": 1468,
+      "assessed": 1167,
+      "max_deviation": 0.1836,
+      "max_amplitude_1s": 0.0296,
+      "slow_events": [
+        {
+          "start": 59.73,
+          "peak": 0.1836
+        }
+      ],
+      "fast_events": [],
+      "unreliable_rate": 0.0,
+      "zh": "關燈低光"
+    },
+    "clip5": {
+      "primary": "arm_displacement",
+      "frames": 1267,
+      "assessed": 966,
+      "max_deviation": 0.0053,
+      "max_amplitude_1s": 0.0095,
+      "slow_events": [],
+      "fast_events": [],
+      "unreliable_rate": 0.0,
+      "zh": "安靜對照"
+    },
+    "clip6": {
+      "primary": "arm_displacement",
+      "frames": 1182,
+      "assessed": 881,
+      "max_deviation": 0.3679,
+      "max_amplitude_1s": 0.1111,
+      "slow_events": [
+        {
+          "start": 40.74,
+          "peak": 0.3679
+        }
+      ],
+      "fast_events": [],
+      "unreliable_rate": 0.0193,
+      "zh": "更暗的低光"
+    }
+  }
+}
