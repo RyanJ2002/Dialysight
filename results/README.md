@@ -33,15 +33,20 @@ frame could be reconstructed.
 
 | File | What it holds |
 |---|---|
-| `equivalence/demo_cpu.json` | demo.mp4 keypoints, `ultralytics` backend on CPU |
-| `equivalence/demo_hailo.json` | demo.mp4 keypoints, `hailo` backend on the UGen300 |
+| `equivalence/report.json` | The comparison: keypoint shifts, feature series, matched event pairs |
+| `demo_cpu.json` | demo.mp4 keypoints, `ultralytics` backend on CPU, throttled to 10 FPS |
+| `demo_hailo.json` | demo.mp4 keypoints, `hailo` backend on the UGen300, throttled to 10 FPS |
+
+The two dumps sit at the top of `results/` rather than inside `equivalence/`, because
+`equivalence/report.json` records those paths as the provenance of its own numbers — moving
+the files would make a committed record point at nothing.
 
 The comparison itself needs no hardware:
 
 ```bash
 python scripts/verify_equivalence.py \
-    --cpu   results/equivalence/demo_cpu.json \
-    --hailo results/equivalence/demo_hailo.json
+    --cpu   results/demo_cpu.json \
+    --hailo results/demo_hailo.json
 ```
 
 It reports three layers — keypoints, features, events — because only comparing keypoints gives
@@ -78,15 +83,18 @@ Needs no hardware: it replays the dumps.
 
 ---
 
-## Stage I comparison
+## Stage I comparison — not committed
 
-| File | What it holds | Regenerate with |
-|---|---|---|
-| `stage1/report.md` | The Stage I false-positive comparison, with an environment fingerprint | `python scripts/stage1_results.py --video <clip>` |
-| `stage1/report.json` | The same, machine-readable |
+Stage II supersedes every Stage I figure, and the README says which numbers changed and why,
+so there is no file here. To regenerate it:
 
-The fingerprint is there because the control group is unsmoothed, so its count varies by ±1
-between machines. The DialySight side does not vary.
+```bash
+python scripts/stage1_results.py --video data/clips/demo.mp4
+```
+
+It records an environment fingerprint alongside the numbers, because the control group is
+unsmoothed and its count varies by ±1 between machines. The DialySight side does not vary —
+that invariance is the point, and it is measured again in `equivalence/report.json`.
 
 ---
 
@@ -94,7 +102,7 @@ between machines. The DialySight side does not vary.
 
 | File | What it holds |
 |---|---|
-| `events_bed07.jsonl` | One session's outbound events and heartbeats, exactly as the nurse station receives them |
+| `events_Bed07.jsonl` | One session's outbound events and heartbeats, exactly as the nurse station receives them |
 
 **Open this file.** One JSON object per line, flat scalars only — no pixels, no coordinates,
 nothing from which a frame could be reconstructed. It is the privacy argument in a form you

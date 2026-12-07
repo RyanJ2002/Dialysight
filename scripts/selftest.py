@@ -1356,7 +1356,7 @@ def test_rate_audit() -> bool:
 
 
 def test_luma_path() -> bool:
-    section("20. 亮度的來路 ★ 不給影片，low_light 就永遠是 0")
+    section("19. 亮度的來路 ★ 不給影片，low_light 就永遠是 0")
 
     import numpy as np
 
@@ -1452,7 +1452,7 @@ def test_luma_path() -> bool:
 
 
 def test_clip_resolution() -> bool:
-    section("19. 素材解析 ★ 不可以安靜地換掉一支影片")
+    section("20. 素材解析 ★ 不可以安靜地換掉一支影片")
 
     import importlib.util
     import tempfile
