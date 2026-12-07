@@ -35,6 +35,7 @@ import argparse
 import copy
 import json
 import os
+import shutil
 import subprocess
 import sys
 import time
@@ -55,6 +56,18 @@ from src.temporal.cause import label         # noqa: E402
 
 # 每支片要回答什麼。name 對應 data/clips/<name>*.mp4
 CLIPS = [
+    # ★ demo.mp4 必須在清單裡，而且理由不是「順便」。
+    #
+    #   未分類遮蔽的影格有 31 格，其中 30 格在 demo.mp4（那支片裡的人在
+    #   翻身坐起，肢體出框與自我遮蔽）。只跑 clip1–clip6 的加總會把那一類
+    #   稀釋到 0.2%，而真正的數字是 5.8% —— demo.mp4 單獨是 24.0%。
+    #   這個錯誤已經發生過兩次（兩次都是「不含 demo.mp4 的加總」），
+    #   所以把它放進清單，而不是靠記得手動補。
+    #
+    #   附帶好處：它同時是等價驗證的素材，所以這裡的 Hailo 數字
+    #   （告警 3、對照組 22）必須和 verify_equivalence 的結果一致。
+    #   不一致就是有東西壞了，而那是現在就要知道的事。
+    ("demo", "完整情境（翻身・坐起）", "等價驗證基準；未分類遮蔽主要來自這支"),
     ("clip1", "緩慢外移", "慢通道要抓到，而且只抓一次"),
     ("clip2", "被子遮蔽", "原因直方圖 ★ 決定 CLIP 要不要做"),
     ("clip3", "第二人進場", "病人判別（需 subject.enabled: true）"),
@@ -81,6 +94,7 @@ CLIPS = [
 #   注意前綴比對**根本解不開**這一組：`clip4_lowlight` 本身也是
 #   `clip4_lowlight2.mp4` 的前綴。所以只能用精確檔名。
 FILES = {
+    "demo": "demo.mp4",
     "clip1": "clip1_drift.mp4",
     "clip2": "clip2_blanket.mp4",
     "clip3": "clip3_second_person.mp4",
@@ -175,17 +189,37 @@ def dump(video: Path, out: Path, backend: str, hef: str | None,
     p = subprocess.run(cmd, capture_output=True, text=True,
                        encoding="utf-8", errors="replace", env=env)
     if p.returncode != 0:
-        raise RuntimeError((p.stderr or p.stdout).strip()[-800:])
+        # 取尾端（真正的錯誤在最後），但切在換行上 —— 直接 [-800:] 會從
+        # 字中間切開，於是 ImportError 那段可操作的說明被截成「ption:」，
+        # 看起來像程式壞了而不是環境沒裝好。
+        msg = (p.stderr or p.stdout).strip()
+        if len(msg) > 800:
+            msg = "…\n" + msg[-800:].split("\n", 1)[-1]
+        raise RuntimeError(msg)
     return {"seconds": round(time.monotonic() - t0, 1)}
 
 
-def run_pipeline(cfg: dict, kp_json: Path, fps: float, baseline: bool):
+def run_pipeline(cfg: dict, kp_json: Path, fps: float, baseline: bool,
+                 video: Path | None = None):
+    """replay 一份 dump，跑完整時序層。
+
+    ★ video 要傳進來，否則 low_light 這個原因永遠不會成立。
+      `cause.classify()` 的亮度來自 `frame_luma(obs.raw_frame)`，而亮度
+      **不在 keypoint dump 裡**（dump 只有關鍵點）。不給影片的話
+      raw_frame 是 None → luma 是 None → classify() 跳過 low_light，
+      於是暗影格會落進「遮蔽·未分類」那個兜底類別。
+
+      實際踩到：clip6（中位亮度 19.21，100% 影格低於門檻 40.0）跑出
+      `no_person` 14、`occluded_unclassified` 3、`low_light` **0**，
+      而腳本接著印「未分類遮蔽佔 17.6%，CLIP 邊際價值低」—— 那個結論
+      建立在一個吸收了低光影格的桶子上。
+    """
     c = copy.deepcopy(cfg)
     c["inference"] = {"backend": "replay", "keypoints_json": str(kp_json)}
     pipe = Pipeline(c, use_baseline_machine=baseline,
                     enable_sink=False, fps_hint=fps)
     try:
-        for _ in pipe.run(None):
+        for _ in pipe.run(str(video) if video else None):
             pass
         return pipe.summary()
     finally:
@@ -282,12 +316,13 @@ def main() -> None:
         print(f"    {n} 格 / {dur:.1f} 秒 · {rate} · 產生者 "
               f"{prov.get('backend')} · {prov.get('model')}")
 
-        s = run_pipeline(cfg, kp, fps, False)
+        # 影片要傳進去 —— 亮度不在 dump 裡，不傳 low_light 就永遠是 0
+        s = run_pipeline(cfg, kp, fps, False, video)
         fus = s.get("fusion") or {}
         hist = s.get("cause_histogram") or {}
         base_alerts = None
         if bcfg is not None:
-            base_alerts = run_pipeline(bcfg, kp, fps, True)["alerts"]
+            base_alerts = run_pipeline(bcfg, kp, fps, True, video)["alerts"]
 
         row = {
             "clip": name, "zh": zh, "video": video.name,
@@ -407,14 +442,56 @@ def main() -> None:
         for k, v in sorted(tot.items(), key=lambda kv: -kv[1]):
             print(f"  {label(k):<12} {v:>6}  ({v/allf*100:.1f}%)")
         unc = tot.get("occluded_unclassified", 0)
-        print(f"\n★ 未分類遮蔽佔 {unc/allf*100:.1f}% —— "
-              + ("現有訊號已經解釋了大部分，CLIP 的邊際價值低"
-                 if unc / allf < 0.3 else
-                 "有相當比例現有訊號解釋不了，CLIP 有數據支撐"))
+        # ★ 只有跑完全部素材，這個比例才能用來下結論。
+        #
+        #   未分類遮蔽高度集中在單一支片（demo.mp4 佔 31 格中的 30 格）。
+        #   少跑那一支，比例會從 5.8% 稀釋到 0.2%，而兩個數字會導向
+        #   相反的決策。已經錯過兩次，兩次都是「不含 demo.mp4 的加總」。
+        #   所以素材不全時只給分布，不給判斷。
+        missing = [k for k, _, _ in CLIPS
+                   if k not in {r["clip"] for r in ok}]
+        if missing:
+            print(f"\n⚠ 未分類遮蔽在這一輪佔 {unc/allf*100:.1f}%，"
+                  f"但**不要當成結論** —— 少了 {'、'.join(missing)}。")
+            print("  這一類高度集中在特定素材（demo.mp4 佔絕大多數），"
+                  "少一支就會差一個量級。")
+            print("  要下 CLIP 做不做的判斷，跑完整批：python scripts/run_clips.py")
+        else:
+            print(f"\n★ 未分類遮蔽佔 {unc/allf*100:.1f}%（全部 "
+                  f"{len(CLIPS)} 支素材）—— "
+                  + ("現有訊號已經解釋了大部分，CLIP 的邊際價值低"
+                     if unc / allf < 0.3 else
+                     "有相當比例現有訊號解釋不了，CLIP 有數據支撐"))
     else:
         print("  （沒有不可信的影格）")
 
-    (out_dir / "report.json").write_text(
+    # ★ 一輪都沒成功就不要覆蓋既有的 report。
+    #
+    #   這個坑踩過兩次。報表是簡報逐片數字的唯一依據，而失敗的那一輪
+    #   照樣會寫檔 —— 於是六支片的彙整被一份空的（或只有一支的）報表取代，
+    #   而且沒有任何警告。兩次的成因都不是程式錯：
+    #     12/06 13:50　素材名稱註冊錯，六支都找不到影片
+    #     12/07 11:38　在 venv 外面跑，hailo_platform import 失敗
+    #   兩次都是「跑錯」而不是「結果變了」，但舊資料一樣沒了。
+    #
+    #   重跑一輪要六分鐘加一張卡，而覆蓋只要一瞬間，所以這裡偏向保守：
+    #   全部失敗就原封不動退出。--only 的單支成功仍然會寫（那是刻意的用法），
+    #   不過會先把舊報表備份成 report.prev.json。
+    if not ok:
+        print(f"\n✗ 沒有任何素材跑成功，{out_dir / 'report.json'} 保持原樣。")
+        print("  （常見原因：沒有啟用 venv → hailo_platform 匯入失敗）")
+        raise SystemExit(1)
+
+    rj = out_dir / "report.json"
+    if rj.is_file() and args.only:
+        # --only 會讓報表只剩那一支。先留一份，不然整批的結果就回不來了。
+        try:
+            shutil.copy2(rj, out_dir / "report.prev.json")
+            print(f"\n（--only：舊報表已備份到 {out_dir / 'report.prev.json'}）")
+        except OSError as e:
+            print(f"\n⚠ 舊報表備份失敗：{e}")
+
+    rj.write_text(
         json.dumps({"backend": args.backend, "rows": rows,
                     "cause_total": tot}, ensure_ascii=False, indent=2),
         encoding="utf-8")

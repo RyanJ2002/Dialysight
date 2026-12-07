@@ -1,0 +1,299 @@
+{
+  "backend": "hailo",
+  "rows": [
+    {
+      "clip": "demo",
+      "zh": "完整情境（翻身・坐起）",
+      "video": "demo.mp4",
+      "frames": 3007,
+      "seconds": 300.6,
+      "fps": 10.0028,
+      "source_fps": 29.9984,
+      "backend": "hailo",
+      "model": "models/yolov8s_pose.hef",
+      "subject_filter": false,
+      "alerts": 3,
+      "slow": 1,
+      "fast": 2,
+      "dismissed": 2,
+      "baseline_alerts": 22,
+      "unreliable_rate": 0.0462,
+      "degraded_rate": 0.0129,
+      "cause_histogram": {
+        "no_person": 92,
+        "occluded_unclassified": 30,
+        "other_person_present": 3
+      },
+      "events": [
+        {
+          "channel": "fast",
+          "start": 137.11,
+          "end": 138.01,
+          "peak": 0.1625
+        },
+        {
+          "channel": "fast",
+          "start": 277.11,
+          "end": 277.91,
+          "peak": 0.1667
+        },
+        {
+          "channel": "slow",
+          "start": 277.31,
+          "end": 291.02,
+          "peak": 0.2489
+        }
+      ],
+      "subject_tally": {
+        "total": 3007,
+        "multi": 191,
+        "multi_pct": 6.351845693382108,
+        "multi_one_pass": 0,
+        "multi_none": 0,
+        "multi_many": 191,
+        "out_of_roi": 0,
+        "not_lying": 0,
+        "filter_on": false,
+        "frames_with_subject": 2915,
+        "subject_pct": 96.94047223145992
+      }
+    },
+    {
+      "clip": "clip1",
+      "zh": "緩慢外移",
+      "video": "clip1_drift.mp4",
+      "frames": 1490,
+      "seconds": 148.9,
+      "fps": 10.0047,
+      "source_fps": 30.0006,
+      "backend": "hailo",
+      "model": "models/yolov8s_pose.hef",
+      "subject_filter": false,
+      "alerts": 1,
+      "slow": 1,
+      "fast": 0,
+      "dismissed": 1,
+      "baseline_alerts": 17,
+      "unreliable_rate": 0.0,
+      "degraded_rate": 0.0,
+      "cause_histogram": {},
+      "events": [
+        {
+          "channel": "slow",
+          "start": 93.63,
+          "end": 123.23,
+          "peak": 0.1643
+        }
+      ],
+      "subject_tally": {
+        "total": 1490,
+        "multi": 0,
+        "multi_pct": 0.0,
+        "multi_one_pass": 0,
+        "multi_none": 0,
+        "multi_many": 0,
+        "out_of_roi": 0,
+        "not_lying": 0,
+        "filter_on": false,
+        "frames_with_subject": 1490,
+        "subject_pct": 100.0
+      }
+    },
+    {
+      "clip": "clip2",
+      "zh": "被子遮蔽",
+      "video": "clip2_blanket.mp4",
+      "frames": 1162,
+      "seconds": 116.1,
+      "fps": 10.007,
+      "source_fps": 30.0037,
+      "backend": "hailo",
+      "model": "models/yolov8s_pose.hef",
+      "subject_filter": false,
+      "alerts": 0,
+      "slow": 0,
+      "fast": 0,
+      "dismissed": 0,
+      "baseline_alerts": 1,
+      "unreliable_rate": 0.4611,
+      "degraded_rate": 0.0046,
+      "cause_histogram": {
+        "no_person": 396,
+        "occluded_unclassified": 1
+      },
+      "events": [],
+      "subject_tally": {
+        "total": 1162,
+        "multi": 103,
+        "multi_pct": 8.864027538726335,
+        "multi_one_pass": 0,
+        "multi_none": 0,
+        "multi_many": 103,
+        "out_of_roi": 0,
+        "not_lying": 0,
+        "filter_on": false,
+        "frames_with_subject": 766,
+        "subject_pct": 65.92082616179002
+      }
+    },
+    {
+      "clip": "clip3",
+      "zh": "第二人進場",
+      "video": "clip3_second_person.mp4",
+      "frames": 780,
+      "seconds": 77.9,
+      "fps": 10.0127,
+      "source_fps": 29.9996,
+      "backend": "hailo",
+      "model": "models/yolov8s_pose.hef",
+      "subject_filter": false,
+      "alerts": 0,
+      "slow": 0,
+      "fast": 0,
+      "dismissed": 0,
+      "baseline_alerts": 0,
+      "unreliable_rate": 0.0,
+      "degraded_rate": 0.0,
+      "cause_histogram": {},
+      "events": [],
+      "subject_tally": {
+        "total": 780,
+        "multi": 306,
+        "multi_pct": 39.23076923076923,
+        "multi_one_pass": 0,
+        "multi_none": 0,
+        "multi_many": 306,
+        "out_of_roi": 0,
+        "not_lying": 0,
+        "filter_on": false,
+        "frames_with_subject": 780,
+        "subject_pct": 100.0
+      }
+    },
+    {
+      "clip": "clip4",
+      "zh": "關燈低光",
+      "video": "clip4_lowlight.mp4",
+      "frames": 1468,
+      "seconds": 146.7,
+      "fps": 10.005,
+      "source_fps": 30.0013,
+      "backend": "hailo",
+      "model": "models/yolov8s_pose.hef",
+      "subject_filter": false,
+      "alerts": 1,
+      "slow": 1,
+      "fast": 0,
+      "dismissed": 0,
+      "baseline_alerts": 2,
+      "unreliable_rate": 0.0,
+      "degraded_rate": 0.0,
+      "cause_histogram": {},
+      "events": [
+        {
+          "channel": "slow",
+          "start": 59.73,
+          "end": 116.93,
+          "peak": 0.1836
+        }
+      ],
+      "subject_tally": {
+        "total": 1468,
+        "multi": 0,
+        "multi_pct": 0.0,
+        "multi_one_pass": 0,
+        "multi_none": 0,
+        "multi_many": 0,
+        "out_of_roi": 0,
+        "not_lying": 0,
+        "filter_on": false,
+        "frames_with_subject": 1468,
+        "subject_pct": 100.0
+      }
+    },
+    {
+      "clip": "clip5",
+      "zh": "安靜對照",
+      "video": "clip5_quiet.mp4",
+      "frames": 1267,
+      "seconds": 126.6,
+      "fps": 10.0077,
+      "source_fps": 30.0072,
+      "backend": "hailo",
+      "model": "models/yolov8s_pose.hef",
+      "subject_filter": false,
+      "alerts": 0,
+      "slow": 0,
+      "fast": 0,
+      "dismissed": 0,
+      "baseline_alerts": 0,
+      "unreliable_rate": 0.0,
+      "degraded_rate": 0.0,
+      "cause_histogram": {},
+      "events": [],
+      "subject_tally": {
+        "total": 1267,
+        "multi": 0,
+        "multi_pct": 0.0,
+        "multi_one_pass": 0,
+        "multi_none": 0,
+        "multi_many": 0,
+        "out_of_roi": 0,
+        "not_lying": 0,
+        "filter_on": false,
+        "frames_with_subject": 1267,
+        "subject_pct": 100.0
+      }
+    },
+    {
+      "clip": "clip6",
+      "zh": "更暗的低光",
+      "video": "clip4_lowlight2.mp4",
+      "frames": 1182,
+      "seconds": 118.1,
+      "fps": 10.0069,
+      "source_fps": 23.6627,
+      "backend": "hailo",
+      "model": "models/yolov8s_pose.hef",
+      "subject_filter": false,
+      "alerts": 1,
+      "slow": 1,
+      "fast": 0,
+      "dismissed": 0,
+      "baseline_alerts": 15,
+      "unreliable_rate": 0.0193,
+      "degraded_rate": 0.2452,
+      "cause_histogram": {
+        "no_person": 14,
+        "low_light": 3
+      },
+      "events": [
+        {
+          "channel": "slow",
+          "start": 40.74,
+          "end": 118.12,
+          "peak": 0.3679
+        }
+      ],
+      "subject_tally": {
+        "total": 1182,
+        "multi": 14,
+        "multi_pct": 1.1844331641285957,
+        "multi_one_pass": 0,
+        "multi_none": 0,
+        "multi_many": 14,
+        "out_of_roi": 0,
+        "not_lying": 0,
+        "filter_on": false,
+        "frames_with_subject": 1168,
+        "subject_pct": 98.81556683587141
+      }
+    }
+  ],
+  "cause_total": {
+    "no_person": 502,
+    "occluded_unclassified": 31,
+    "other_person_present": 3,
+    "low_light": 3
+  }
+}

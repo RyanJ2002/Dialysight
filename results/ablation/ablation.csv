@@ -1,0 +1,5 @@
+﻿arm,label,config,keypoints,smoothing,roi,state_machine,frames,duration_s,alerts,alerts_slow,alerts_fast,dismissed_in_watching,reduction_vs_A_pct
+A,單閾值 · 無平滑 · 無 ROI,baseline.yaml,kp_noroi.json,none,無,single_threshold,3007,300.62,22,22,0,0,0.0%
+A',單閾值 · 無平滑 · 有 ROI,baseline.yaml,kp_roi.json,none,有,single_threshold,3007,300.62,22,22,0,0,0.0%
+B,單閾值 · 有平滑 · 有 ROI,default.yaml,kp_roi.json,median/7,有,single_threshold,3007,300.62,6,6,0,0,72.7%
+C,DialySight 完整,default.yaml,kp_roi.json,median/7,有,hysteresis+fast,3007,300.62,3,1,2,2,86.4%

@@ -1,0 +1,8 @@
+﻿step,label,machine,smoothing,wait,cooldown,fusion,fast_channel,alerts,alerts_slow,alerts_fast,vs_step1_pct,delta
+1,單閾值 · 不平滑,single_threshold,none,無,無,關,關,22,22,0,0.0%,0
+2,＋中位數平滑 window 7,single_threshold,median/7,無,無,關,關,6,6,0,72.7%,-16
+3,＋磁滯雙閾值 0.15/0.10,hysteresis,median/7,無,無,關,關,5,5,0,77.3%,-1
+4,＋等待 1s 進入・5s 確認・3s 離開,hysteresis,median/7,有,無,關,關,1,1,0,95.5%,-4
+5,＋30 秒冷卻,hysteresis,median/7,有,30s,關,關,1,1,0,95.5%,0
+6,＋融合層,hysteresis,median/7,有,30s,開,關,1,1,0,95.5%,0
+7,DialySight 完整（＋快通道）,hysteresis,median/7,有,30s,開,開,3,1,2,86.4%,2

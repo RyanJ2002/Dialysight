@@ -1,0 +1,387 @@
+{
+  "cpu": "results\\demo_cpu.json",
+  "hailo": "results\\demo_hailo.json",
+  "video": "data\\clips\\demo.mp4",
+  "fps": 10.0028,
+  "dims": [
+    720,
+    1280
+  ],
+  "keypoints": {
+    "frames_cpu": 3007,
+    "frames_hailo": 3007,
+    "frames_shared": 3007,
+    "frame_count_match": true,
+    "keypoints_compared": 51119,
+    "both_valid": 49555,
+    "validity_flips": 17,
+    "validity_flip_pct": 0.033,
+    "px_scale": 1280,
+    "dims": [
+      720,
+      1280
+    ],
+    "all17": {
+      "n": 49555,
+      "median_norm": 0.006178,
+      "p95_norm": 0.016746,
+      "max_norm": 0.34689,
+      "median_px": 7.91,
+      "p95_px": 21.44,
+      "max_px": 444.02
+    },
+    "feature_kps": {
+      "n": 17490,
+      "median_norm": 0.007441,
+      "p95_norm": 0.016976,
+      "max_norm": 0.34689,
+      "median_px": 9.53,
+      "p95_px": 21.73,
+      "max_px": 444.02
+    },
+    "conf_abs_diff": {
+      "median": 0.0016,
+      "p95": 0.0723
+    }
+  },
+  "arms": {
+    "dialysight": {
+      "config": "config\\default.yaml",
+      "primary_feature": "arm_displacement",
+      "series": {
+        "frames": 3007,
+        "feature": {
+          "n": 2837,
+          "median": 0.002172,
+          "p95": 0.013858,
+          "max": 0.118078
+        },
+        "deviation": {
+          "n": 2536,
+          "median": 0.001783,
+          "p95": 0.014872,
+          "max": 0.156988
+        }
+      },
+      "events": {
+        "cpu_count": 3,
+        "hailo_count": 3,
+        "count_match": true,
+        "matched": 3,
+        "identical": true,
+        "tolerance_s": 1.0,
+        "max_dt_start": 0.5,
+        "median_dt_start": 0.1,
+        "pairs": [
+          {
+            "channel": "fast",
+            "feature": "arm_displacement",
+            "cpu_start": 137.61,
+            "hailo_start": 137.11,
+            "dt_start": 0.5,
+            "dt_end": 0.5,
+            "dpeak": 0.0255
+          },
+          {
+            "channel": "fast",
+            "feature": "arm_displacement",
+            "cpu_start": 277.01,
+            "hailo_start": 277.11,
+            "dt_start": 0.1,
+            "dt_end": 0.1,
+            "dpeak": 0.0027
+          },
+          {
+            "channel": "slow",
+            "feature": "arm_displacement",
+            "cpu_start": 277.31,
+            "hailo_start": 277.31,
+            "dt_start": 0.0,
+            "dt_end": 0.0,
+            "dpeak": 0.0077
+          }
+        ],
+        "cpu_only": [],
+        "hailo_only": []
+      },
+      "cpu_summary": {
+        "alerts": 3,
+        "alerts_slow": 1,
+        "alerts_fast": 2
+      },
+      "hailo_summary": {
+        "alerts": 3,
+        "alerts_slow": 1,
+        "alerts_fast": 2
+      }
+    },
+    "baseline": {
+      "config": "config\\baseline.yaml",
+      "primary_feature": "arm_displacement",
+      "series": {
+        "frames": 3007,
+        "feature": {
+          "n": 2837,
+          "median": 0.002553,
+          "p95": 0.014562,
+          "max": 0.164579
+        },
+        "deviation": {
+          "n": 2536,
+          "median": 0.002631,
+          "p95": 0.016559,
+          "max": 0.158644
+        }
+      },
+      "events": {
+        "cpu_count": 19,
+        "hailo_count": 22,
+        "count_match": false,
+        "matched": 15,
+        "identical": false,
+        "tolerance_s": 1.0,
+        "max_dt_start": 0.3,
+        "median_dt_start": 0.1,
+        "pairs": [
+          {
+            "channel": "baseline",
+            "feature": "arm_displacement",
+            "cpu_start": 136.11,
+            "hailo_start": 136.11,
+            "dt_start": 0.0,
+            "dt_end": 0.0,
+            "dpeak": 0.0248
+          },
+          {
+            "channel": "baseline",
+            "feature": "arm_displacement",
+            "cpu_start": 137.21,
+            "hailo_start": 137.01,
+            "dt_start": 0.2,
+            "dt_end": 3.2,
+            "dpeak": 0.0319
+          },
+          {
+            "channel": "baseline",
+            "feature": "arm_displacement",
+            "cpu_start": 143.71,
+            "hailo_start": 143.41,
+            "dt_start": 0.3,
+            "dt_end": 0.1,
+            "dpeak": 0.0037
+          },
+          {
+            "channel": "baseline",
+            "feature": "arm_displacement",
+            "cpu_start": 144.41,
+            "hailo_start": 144.41,
+            "dt_start": 0.0,
+            "dt_end": 0.3,
+            "dpeak": 0.0101
+          },
+          {
+            "channel": "baseline",
+            "feature": "arm_displacement",
+            "cpu_start": 164.91,
+            "hailo_start": 164.91,
+            "dt_start": 0.0,
+            "dt_end": 1.1,
+            "dpeak": 0.002
+          },
+          {
+            "channel": "baseline",
+            "feature": "arm_displacement",
+            "cpu_start": 167.31,
+            "hailo_start": 167.31,
+            "dt_start": 0.0,
+            "dt_end": 0.0,
+            "dpeak": 0.0231
+          },
+          {
+            "channel": "baseline",
+            "feature": "arm_displacement",
+            "cpu_start": 168.91,
+            "hailo_start": 168.81,
+            "dt_start": 0.1,
+            "dt_end": 0.0,
+            "dpeak": 0.0264
+          },
+          {
+            "channel": "baseline",
+            "feature": "arm_displacement",
+            "cpu_start": 169.61,
+            "hailo_start": 169.61,
+            "dt_start": 0.0,
+            "dt_end": 0.2,
+            "dpeak": 0.0136
+          },
+          {
+            "channel": "baseline",
+            "feature": "arm_displacement",
+            "cpu_start": 177.71,
+            "hailo_start": 177.71,
+            "dt_start": 0.0,
+            "dt_end": 0.0,
+            "dpeak": 0.0479
+          },
+          {
+            "channel": "baseline",
+            "feature": "arm_displacement",
+            "cpu_start": 177.91,
+            "hailo_start": 178.11,
+            "dt_start": 0.2,
+            "dt_end": 0.0,
+            "dpeak": 0.0022
+          },
+          {
+            "channel": "baseline",
+            "feature": "arm_displacement",
+            "cpu_start": 186.31,
+            "hailo_start": 186.31,
+            "dt_start": 0.0,
+            "dt_end": 0.0,
+            "dpeak": 0.0052
+          },
+          {
+            "channel": "baseline",
+            "feature": "arm_displacement",
+            "cpu_start": 186.71,
+            "hailo_start": 186.91,
+            "dt_start": 0.2,
+            "dt_end": 0.3,
+            "dpeak": 0.0082
+          },
+          {
+            "channel": "baseline",
+            "feature": "arm_displacement",
+            "cpu_start": 276.41,
+            "hailo_start": 276.51,
+            "dt_start": 0.1,
+            "dt_end": 0.0,
+            "dpeak": 0.0011
+          },
+          {
+            "channel": "baseline",
+            "feature": "arm_displacement",
+            "cpu_start": 277.01,
+            "hailo_start": 277.11,
+            "dt_start": 0.1,
+            "dt_end": 0.1,
+            "dpeak": 0.0128
+          },
+          {
+            "channel": "baseline",
+            "feature": "arm_displacement",
+            "cpu_start": 295.22,
+            "hailo_start": 295.32,
+            "dt_start": 0.1,
+            "dt_end": 0.0,
+            "dpeak": 0.005
+          }
+        ],
+        "cpu_only": [
+          {
+            "channel": "baseline",
+            "feature": "arm_displacement",
+            "start": 138.11,
+            "end": 138.31,
+            "duration": 0.2,
+            "peak": 0.2383
+          },
+          {
+            "channel": "baseline",
+            "feature": "arm_displacement",
+            "start": 138.61,
+            "end": 141.21,
+            "duration": 2.6,
+            "peak": 0.1895
+          },
+          {
+            "channel": "baseline",
+            "feature": "arm_displacement",
+            "start": 150.21,
+            "end": 150.31,
+            "duration": 0.1,
+            "peak": 0.1578
+          },
+          {
+            "channel": "baseline",
+            "feature": "arm_displacement",
+            "start": 172.91,
+            "end": 173.31,
+            "duration": 0.4,
+            "peak": 0.1769
+          }
+        ],
+        "hailo_only": [
+          {
+            "channel": "baseline",
+            "feature": "arm_displacement",
+            "start": 136.41,
+            "end": 136.71,
+            "duration": 0.3,
+            "peak": 0.1736
+          },
+          {
+            "channel": "baseline",
+            "feature": "arm_displacement",
+            "start": 142.31,
+            "end": 142.41,
+            "duration": 0.1,
+            "peak": 0.2029
+          },
+          {
+            "channel": "baseline",
+            "feature": "arm_displacement",
+            "start": 142.51,
+            "end": 142.61,
+            "duration": 0.1,
+            "peak": 0.2183
+          },
+          {
+            "channel": "baseline",
+            "feature": "arm_displacement",
+            "start": 143.21,
+            "end": 143.31,
+            "duration": 0.1,
+            "peak": 0.1853
+          },
+          {
+            "channel": "baseline",
+            "feature": "arm_displacement",
+            "start": 144.61,
+            "end": 144.71,
+            "duration": 0.1,
+            "peak": 0.1988
+          },
+          {
+            "channel": "baseline",
+            "feature": "arm_displacement",
+            "start": 166.01,
+            "end": 166.11,
+            "duration": 0.1,
+            "peak": 0.1981
+          },
+          {
+            "channel": "baseline",
+            "feature": "arm_displacement",
+            "start": 170.91,
+            "end": 173.31,
+            "duration": 2.4,
+            "peak": 0.198
+          }
+        ]
+      },
+      "cpu_summary": {
+        "alerts": 19,
+        "alerts_slow": 19,
+        "alerts_fast": 0
+      },
+      "hailo_summary": {
+        "alerts": 22,
+        "alerts_slow": 22,
+        "alerts_fast": 0
+      }
+    }
+  }
+}
