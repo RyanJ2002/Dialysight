@@ -80,17 +80,35 @@ class ReplayBackend(InferenceBackend):
 
         cap = cv2.VideoCapture(str(source)) if source else None
         gate = self._pacer()
+        pos = 0        # 下一次 cap.read() 會拿到的原片影格編號
         try:
             for rec in self._frames:
-                frame = None
-                if cap is not None:
-                    # 影片要**每格都讀**，不然影像會跟關鍵點脫拍 ——
-                    # 節流只決定哪些格往下送，不決定讀不讀。
-                    ok, frame = cap.read()
-                    if not ok:
-                        frame = None
                 if not gate(rec["timestamp"]):
                     continue
+                frame = None
+                if cap is not None:
+                    # ★ 用 frame_idx 對齊影片，不要循序讀。
+                    #
+                    #   原本是「每筆記錄讀一格」，那在未節流的 dump 上是對的。
+                    #   但節流過的 dump 只有原片的三分之一（clip6：1182 格
+                    #   取自 2796 格），而 frame_idx 保留原片編號正是為了這件事。
+                    #   循序讀會讓第 n 筆關鍵點配到第 n 格影像，而它其實是
+                    #   原片的第 2~3n 格 —— 畫面與亮度都對到錯的影格，
+                    #   **而且不會報錯**。
+                    #
+                    #   具體後果：cause.classify() 吃的 luma 來自錯的影格。
+                    #   這條路徑是 run_clips 的量測路徑，所以 low_light
+                    #   這一類的數字會建立在錯位的亮度上。
+                    want = int(rec.get("frame_idx", pos))
+                    if want < pos:          # 倒退（循環播放產生的 dump）
+                        cap.set(cv2.CAP_PROP_POS_FRAMES, want)
+                        pos = want
+                    while pos <= want:
+                        ok, frame = cap.read()
+                        pos += 1
+                        if not ok:
+                            frame = None
+                            break
                 yield FrameObservation(
                     frame_idx=rec["frame_idx"],
                     timestamp=rec["timestamp"],

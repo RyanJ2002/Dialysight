@@ -1355,6 +1355,102 @@ def test_rate_audit() -> bool:
     return True
 
 
+def test_luma_path() -> bool:
+    section("20. 亮度的來路 ★ 不給影片，low_light 就永遠是 0")
+
+    import numpy as np
+
+    from src.inference.replay_backend import ReplayBackend
+    from src.temporal import cause as K
+
+    # 為什麼有這一節 —— 一個安靜的失效，而且它污染了一個結論。
+    #
+    #   `cause.classify()` 的亮度來自 `frame_luma(obs.raw_frame)`，而亮度
+    #   **不在 keypoint dump 裡**（dump 只存關鍵點）。run_clips 原本用
+    #   `pipe.run(None)` replay，raw_frame 是 None → luma 是 None →
+    #   classify() 跳過 low_light → 暗影格落進「遮蔽·未分類」兜底類別。
+    #
+    #   clip6 實測：中位亮度 19.21、100% 影格低於門檻 40.0，卻跑出
+    #   `low_light` **0**、`occluded_unclassified` 3，而腳本接著印
+    #   「未分類遮蔽佔 17.6%，CLIP 邊際價值低」—— 結論建立在一個
+    #   吸收了低光影格的桶子上。
+    #
+    #   第二個 bug 藏在修法裡：replay 原本**循序**讀影片，而節流過的
+    #   dump 只有原片三分之一（clip6：1182 取自 2796）。循序讀會讓第 n
+    #   筆關鍵點配到第 n 格影像，而它其實是原片第 3n 格 —— 亮度對到
+    #   錯的影格，不報錯。所以要用 frame_idx 對齊。
+
+    import cv2
+
+    with tempfile.TemporaryDirectory() as td:
+        d = Path(td)
+        vid = d / "ramp.mp4"
+        # 亮度 = i*4，節流步長 3 → 錯 3 格會差 12，而編碼偏差只有 ~3
+        w = cv2.VideoWriter(str(vid), cv2.VideoWriter_fourcc(*"mp4v"),
+                            30.0, (64, 64))
+        N = 60
+        for i in range(N):
+            w.write(np.full((64, 64, 3), min(255, i * 4), np.uint8))
+        w.release()
+
+        kept = list(range(0, N, 3))
+        dump = {"video_path": str(vid), "fps": 10.0, "source_fps": 30.0,
+                "provenance": {"backend": "test"},
+                "frames": [{"frame_idx": i, "timestamp": i / 30.0,
+                            "keypoints": [[0.5, 0.5, 0.9]] * 17}
+                           for i in kept]}
+        kj = d / "k.json"
+        kj.write_text(json.dumps(dump), encoding="utf-8")
+        cfg = {"inference": {"keypoints_json": str(kj)}}
+
+        # ---- 不給影片：raw_frame 是 None，亮度拿不到 ----
+        obs = list(ReplayBackend(cfg).stream(None))
+        record("不給影片 → raw_frame 是 None",
+               len(obs) == len(kept)
+               and all(o.raw_frame is None for o in obs),
+               "replay 本來就能不靠影片跑（純時序層測試）")
+        record("★ 所以 low_light 不可能成立",
+               K.classify({"n_detected": 1, "n_passed": 1,
+                           "subject_found": True},
+                          K.frame_luma(None)) == K.OCCLUDED,
+               "luma 是 None → 跳過 low_light → 落進兜底的「遮蔽·未分類」")
+
+        # ---- 給影片：亮度要對到 frame_idx 指的那一格 ----
+        rows = [(o.frame_idx, K.frame_luma(o.raw_frame))
+                for o in ReplayBackend(cfg).stream(str(vid))]
+        record("給影片 → 每一格都量到亮度",
+               len(rows) == len(kept)
+               and all(lu is not None for _, lu in rows),
+               f"{len(rows)} 格都有值")
+
+        off = [(fi, round(lu, 1), fi * 4) for fi, lu in rows
+               if abs(lu - fi * 4) > 6]
+        record("★ 亮度對齊 frame_idx，不是循序讀",
+               not off,
+               f"frame_idx 3 量到 {rows[1][1]:.1f}（對齊應 ~12，"
+               f"循序讀會是 ~0）")
+        # 判別力：量到的值要明顯更靠近「對齊」而非「落後 3 格」
+        near_aligned = sum(1 for fi, lu in rows[1:]
+                           if abs(lu - fi * 4) < abs(lu - (fi - 3) * 4))
+        record("對齊與落後 3 格分得開 ★",
+               near_aligned == len(rows) - 1,
+               f"{near_aligned}／{len(rows) - 1} 筆更靠近對齊值")
+
+        # ---- 有了亮度，暗影格就會被標成 low_light ----
+        dark = {"n_detected": 1, "n_passed": 1, "subject_found": True}
+        record("暗影格 → low_light",
+               K.classify(dark, 19.21) == K.LOW_LIGHT,
+               "clip6 實測中位亮度 19.21，門檻 40.0")
+        record("亮影格 → 不是 low_light",
+               K.classify(dark, 98.45) == K.OCCLUDED,
+               "clip5 實測中位亮度 98.45")
+        record("clip4 的 75 不算暗 ★",
+               K.classify(dark, 75.0) == K.OCCLUDED,
+               "所以 clip4 不是低光測試 —— 門檻一次都沒被查詢到")
+
+    return True
+
+
 def test_clip_resolution() -> bool:
     section("19. 素材解析 ★ 不可以安靜地換掉一支影片")
 
@@ -1436,7 +1532,8 @@ def main() -> None:
               test_color, test_sink, test_pipeline_end_to_end,
               test_render, test_report, test_records, test_cause,
               test_subject_wiring, test_arm_vector, test_shared_vdevice,
-              test_pacing, test_rate_audit, test_clip_resolution]
+              test_pacing, test_rate_audit, test_luma_path,
+              test_clip_resolution]
     all_ok = True
     for fn in checks:
         try:

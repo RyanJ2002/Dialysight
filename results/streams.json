@@ -1,0 +1,4626 @@
+{
+  "mode": "thread",
+  "backend": "hailo",
+  "seconds_per_level": 300.0,
+  "target_fps": 10.0,
+  "sources": [
+    "clip1_drift.mp4",
+    "clip2_blanket.mp4",
+    "clip3_second_person.mp4",
+    "clip4_lowlight.mp4",
+    "clip4_lowlight2.mp4",
+    "clip5_quiet.mp4",
+    "demo.mp4"
+  ],
+  "max_streams_at_target": 8,
+  "rows": [
+    {
+      "workers": 1,
+      "segment": 0,
+      "total_fps": 23.35,
+      "per_stream_fps": 23.35,
+      "min_fps": 23.35,
+      "cpu_pct": 9.6,
+      "beds_equiv": 2.33,
+      "wall_s": 302.0,
+      "streams": [
+        {
+          "video": "clip1_drift.mp4",
+          "fps": 23.35,
+          "frames": 7020
+        }
+      ]
+    },
+    {
+      "workers": 1,
+      "segment": 1,
+      "total_fps": 23.82,
+      "per_stream_fps": 23.82,
+      "min_fps": 23.82,
+      "cpu_pct": 9.9,
+      "beds_equiv": 2.38,
+      "wall_s": 301.8,
+      "streams": [
+        {
+          "video": "clip1_drift.mp4",
+          "fps": 23.82,
+          "frames": 7160
+        }
+      ]
+    },
+    {
+      "workers": 1,
+      "segment": 2,
+      "total_fps": 25.13,
+      "per_stream_fps": 25.13,
+      "min_fps": 25.13,
+      "cpu_pct": 9.7,
+      "beds_equiv": 2.51,
+      "wall_s": 302.2,
+      "streams": [
+        {
+          "video": "clip1_drift.mp4",
+          "fps": 25.13,
+          "frames": 7560
+        }
+      ]
+    },
+    {
+      "workers": 1,
+      "segment": 3,
+      "total_fps": 24.14,
+      "per_stream_fps": 24.14,
+      "min_fps": 24.14,
+      "cpu_pct": 9.6,
+      "beds_equiv": 2.41,
+      "wall_s": 301.8,
+      "streams": [
+        {
+          "video": "clip1_drift.mp4",
+          "fps": 24.14,
+          "frames": 7260
+        }
+      ]
+    },
+    {
+      "workers": 1,
+      "segment": 4,
+      "total_fps": 20.43,
+      "per_stream_fps": 20.43,
+      "min_fps": 20.43,
+      "cpu_pct": 10.4,
+      "beds_equiv": 2.04,
+      "wall_s": 301.8,
+      "streams": [
+        {
+          "video": "clip1_drift.mp4",
+          "fps": 20.43,
+          "frames": 6140
+        }
+      ]
+    },
+    {
+      "workers": 1,
+      "segment": 5,
+      "total_fps": 23.72,
+      "per_stream_fps": 23.72,
+      "min_fps": 23.72,
+      "cpu_pct": 10.3,
+      "beds_equiv": 2.37,
+      "wall_s": 301.2,
+      "streams": [
+        {
+          "video": "clip1_drift.mp4",
+          "fps": 23.72,
+          "frames": 7120
+        }
+      ]
+    },
+    {
+      "workers": 1,
+      "segment": 6,
+      "total_fps": 25.25,
+      "per_stream_fps": 25.25,
+      "min_fps": 25.25,
+      "cpu_pct": 9.4,
+      "beds_equiv": 2.52,
+      "wall_s": 301.7,
+      "streams": [
+        {
+          "video": "clip1_drift.mp4",
+          "fps": 25.25,
+          "frames": 7580
+        }
+      ]
+    },
+    {
+      "workers": 1,
+      "segment": 7,
+      "total_fps": 24.29,
+      "per_stream_fps": 24.29,
+      "min_fps": 24.29,
+      "cpu_pct": 10.0,
+      "beds_equiv": 2.43,
+      "wall_s": 301.7,
+      "streams": [
+        {
+          "video": "clip1_drift.mp4",
+          "fps": 24.29,
+          "frames": 7300
+        }
+      ]
+    },
+    {
+      "workers": 1,
+      "segment": 8,
+      "total_fps": 21.24,
+      "per_stream_fps": 21.24,
+      "min_fps": 21.24,
+      "cpu_pct": 9.8,
+      "beds_equiv": 2.12,
+      "wall_s": 301.8,
+      "streams": [
+        {
+          "video": "clip1_drift.mp4",
+          "fps": 21.24,
+          "frames": 6380
+        }
+      ]
+    },
+    {
+      "workers": 1,
+      "segment": 9,
+      "total_fps": 25.06,
+      "per_stream_fps": 25.06,
+      "min_fps": 25.06,
+      "cpu_pct": 9.7,
+      "beds_equiv": 2.51,
+      "wall_s": 301.2,
+      "streams": [
+        {
+          "video": "clip1_drift.mp4",
+          "fps": 25.06,
+          "frames": 7520
+        }
+      ]
+    },
+    {
+      "workers": 1,
+      "segment": 10,
+      "total_fps": 24.16,
+      "per_stream_fps": 24.16,
+      "min_fps": 24.16,
+      "cpu_pct": 9.8,
+      "beds_equiv": 2.42,
+      "wall_s": 301.7,
+      "streams": [
+        {
+          "video": "clip1_drift.mp4",
+          "fps": 24.16,
+          "frames": 7260
+        }
+      ]
+    },
+    {
+      "workers": 1,
+      "segment": 11,
+      "total_fps": 24.67,
+      "per_stream_fps": 24.67,
+      "min_fps": 24.67,
+      "cpu_pct": 9.5,
+      "beds_equiv": 2.47,
+      "wall_s": 302.1,
+      "streams": [
+        {
+          "video": "clip1_drift.mp4",
+          "fps": 24.67,
+          "frames": 7420
+        }
+      ]
+    },
+    {
+      "workers": 1,
+      "segment": 12,
+      "total_fps": 20.21,
+      "per_stream_fps": 20.21,
+      "min_fps": 20.21,
+      "cpu_pct": 9.4,
+      "beds_equiv": 2.02,
+      "wall_s": 302.0,
+      "streams": [
+        {
+          "video": "clip1_drift.mp4",
+          "fps": 20.21,
+          "frames": 6080
+        }
+      ]
+    },
+    {
+      "workers": 1,
+      "segment": 13,
+      "total_fps": 25.07,
+      "per_stream_fps": 25.07,
+      "min_fps": 25.07,
+      "cpu_pct": 9.5,
+      "beds_equiv": 2.51,
+      "wall_s": 302.2,
+      "streams": [
+        {
+          "video": "clip1_drift.mp4",
+          "fps": 25.07,
+          "frames": 7540
+        }
+      ]
+    },
+    {
+      "workers": 1,
+      "segment": 14,
+      "total_fps": 23.87,
+      "per_stream_fps": 23.87,
+      "min_fps": 23.87,
+      "cpu_pct": 10.4,
+      "beds_equiv": 2.39,
+      "wall_s": 302.3,
+      "streams": [
+        {
+          "video": "clip1_drift.mp4",
+          "fps": 23.87,
+          "frames": 7180
+        }
+      ]
+    },
+    {
+      "workers": 1,
+      "segment": 15,
+      "total_fps": 25.22,
+      "per_stream_fps": 25.22,
+      "min_fps": 25.22,
+      "cpu_pct": 9.5,
+      "beds_equiv": 2.52,
+      "wall_s": 301.6,
+      "streams": [
+        {
+          "video": "clip1_drift.mp4",
+          "fps": 25.22,
+          "frames": 7580
+        }
+      ]
+    },
+    {
+      "workers": 1,
+      "segment": 16,
+      "total_fps": 21.38,
+      "per_stream_fps": 21.38,
+      "min_fps": 21.38,
+      "cpu_pct": 9.5,
+      "beds_equiv": 2.14,
+      "wall_s": 301.9,
+      "streams": [
+        {
+          "video": "clip1_drift.mp4",
+          "fps": 21.38,
+          "frames": 6420
+        }
+      ]
+    },
+    {
+      "workers": 1,
+      "segment": 17,
+      "total_fps": 24.58,
+      "per_stream_fps": 24.58,
+      "min_fps": 24.58,
+      "cpu_pct": 9.9,
+      "beds_equiv": 2.46,
+      "wall_s": 301.7,
+      "streams": [
+        {
+          "video": "clip1_drift.mp4",
+          "fps": 24.58,
+          "frames": 7380
+        }
+      ]
+    },
+    {
+      "workers": 1,
+      "segment": 18,
+      "total_fps": 24.0,
+      "per_stream_fps": 24.0,
+      "min_fps": 24.0,
+      "cpu_pct": 10.2,
+      "beds_equiv": 2.4,
+      "wall_s": 301.2,
+      "streams": [
+        {
+          "video": "clip1_drift.mp4",
+          "fps": 24.0,
+          "frames": 7200
+        }
+      ]
+    },
+    {
+      "workers": 1,
+      "segment": 19,
+      "total_fps": 21.46,
+      "per_stream_fps": 21.46,
+      "min_fps": 21.46,
+      "cpu_pct": 9.4,
+      "beds_equiv": 2.15,
+      "wall_s": 302.3,
+      "streams": [
+        {
+          "video": "clip1_drift.mp4",
+          "fps": 21.46,
+          "frames": 6460
+        }
+      ]
+    },
+    {
+      "workers": 1,
+      "segment": 20,
+      "total_fps": 21.05,
+      "per_stream_fps": 21.05,
+      "min_fps": 21.05,
+      "cpu_pct": 8.9,
+      "beds_equiv": 2.1,
+      "wall_s": 301.4,
+      "streams": [
+        {
+          "video": "clip1_drift.mp4",
+          "fps": 21.05,
+          "frames": 6320
+        }
+      ]
+    },
+    {
+      "workers": 1,
+      "segment": 21,
+      "total_fps": 24.16,
+      "per_stream_fps": 24.16,
+      "min_fps": 24.16,
+      "cpu_pct": 9.8,
+      "beds_equiv": 2.42,
+      "wall_s": 301.7,
+      "streams": [
+        {
+          "video": "clip1_drift.mp4",
+          "fps": 24.16,
+          "frames": 7260
+        }
+      ]
+    },
+    {
+      "workers": 1,
+      "segment": 22,
+      "total_fps": 22.37,
+      "per_stream_fps": 22.37,
+      "min_fps": 22.37,
+      "cpu_pct": 10.4,
+      "beds_equiv": 2.24,
+      "wall_s": 301.9,
+      "streams": [
+        {
+          "video": "clip1_drift.mp4",
+          "fps": 22.37,
+          "frames": 6720
+        }
+      ]
+    },
+    {
+      "workers": 1,
+      "segment": 23,
+      "total_fps": 24.78,
+      "per_stream_fps": 24.78,
+      "min_fps": 24.78,
+      "cpu_pct": 9.7,
+      "beds_equiv": 2.48,
+      "wall_s": 301.7,
+      "streams": [
+        {
+          "video": "clip1_drift.mp4",
+          "fps": 24.78,
+          "frames": 7440
+        }
+      ]
+    },
+    {
+      "workers": 2,
+      "segment": 0,
+      "total_fps": 41.47,
+      "per_stream_fps": 20.73,
+      "min_fps": 20.73,
+      "cpu_pct": 14.9,
+      "beds_equiv": 4.15,
+      "wall_s": 302.4,
+      "streams": [
+        {
+          "video": "clip1_drift.mp4",
+          "fps": 20.74,
+          "frames": 6240
+        },
+        {
+          "video": "clip2_blanket.mp4",
+          "fps": 20.73,
+          "frames": 6240
+        }
+      ]
+    },
+    {
+      "workers": 2,
+      "segment": 1,
+      "total_fps": 62.11,
+      "per_stream_fps": 31.05,
+      "min_fps": 31.05,
+      "cpu_pct": 10.1,
+      "beds_equiv": 6.21,
+      "wall_s": 302.0,
+      "streams": [
+        {
+          "video": "clip1_drift.mp4",
+          "fps": 31.06,
+          "frames": 9340
+        },
+        {
+          "video": "clip2_blanket.mp4",
+          "fps": 31.05,
+          "frames": 9340
+        }
+      ]
+    },
+    {
+      "workers": 2,
+      "segment": 2,
+      "total_fps": 62.6,
+      "per_stream_fps": 31.3,
+      "min_fps": 31.3,
+      "cpu_pct": 9.8,
+      "beds_equiv": 6.26,
+      "wall_s": 301.4,
+      "streams": [
+        {
+          "video": "clip1_drift.mp4",
+          "fps": 31.3,
+          "frames": 9400
+        },
+        {
+          "video": "clip2_blanket.mp4",
+          "fps": 31.3,
+          "frames": 9400
+        }
+      ]
+    },
+    {
+      "workers": 2,
+      "segment": 3,
+      "total_fps": 63.32,
+      "per_stream_fps": 31.66,
+      "min_fps": 31.66,
+      "cpu_pct": 9.7,
+      "beds_equiv": 6.33,
+      "wall_s": 301.5,
+      "streams": [
+        {
+          "video": "clip2_blanket.mp4",
+          "fps": 31.66,
+          "frames": 9500
+        },
+        {
+          "video": "clip1_drift.mp4",
+          "fps": 31.66,
+          "frames": 9500
+        }
+      ]
+    },
+    {
+      "workers": 2,
+      "segment": 4,
+      "total_fps": 38.66,
+      "per_stream_fps": 19.33,
+      "min_fps": 19.33,
+      "cpu_pct": 14.7,
+      "beds_equiv": 3.87,
+      "wall_s": 301.5,
+      "streams": [
+        {
+          "video": "clip2_blanket.mp4",
+          "fps": 19.33,
+          "frames": 5800
+        },
+        {
+          "video": "clip1_drift.mp4",
+          "fps": 19.33,
+          "frames": 5800
+        }
+      ]
+    },
+    {
+      "workers": 2,
+      "segment": 5,
+      "total_fps": 59.39,
+      "per_stream_fps": 29.7,
+      "min_fps": 29.69,
+      "cpu_pct": 10.9,
+      "beds_equiv": 5.94,
+      "wall_s": 301.5,
+      "streams": [
+        {
+          "video": "clip2_blanket.mp4",
+          "fps": 29.7,
+          "frames": 8920
+        },
+        {
+          "video": "clip1_drift.mp4",
+          "fps": 29.69,
+          "frames": 8920
+        }
+      ]
+    },
+    {
+      "workers": 2,
+      "segment": 6,
+      "total_fps": 61.84,
+      "per_stream_fps": 30.92,
+      "min_fps": 30.91,
+      "cpu_pct": 10.2,
+      "beds_equiv": 6.18,
+      "wall_s": 302.0,
+      "streams": [
+        {
+          "video": "clip2_blanket.mp4",
+          "fps": 30.93,
+          "frames": 9280
+        },
+        {
+          "video": "clip1_drift.mp4",
+          "fps": 30.91,
+          "frames": 9300
+        }
+      ]
+    },
+    {
+      "workers": 2,
+      "segment": 7,
+      "total_fps": 58.98,
+      "per_stream_fps": 29.49,
+      "min_fps": 29.49,
+      "cpu_pct": 10.9,
+      "beds_equiv": 5.9,
+      "wall_s": 301.6,
+      "streams": [
+        {
+          "video": "clip2_blanket.mp4",
+          "fps": 29.49,
+          "frames": 8860
+        },
+        {
+          "video": "clip1_drift.mp4",
+          "fps": 29.49,
+          "frames": 8860
+        }
+      ]
+    },
+    {
+      "workers": 2,
+      "segment": 8,
+      "total_fps": 63.66,
+      "per_stream_fps": 31.83,
+      "min_fps": 31.83,
+      "cpu_pct": 12.6,
+      "beds_equiv": 6.37,
+      "wall_s": 301.5,
+      "streams": [
+        {
+          "video": "clip1_drift.mp4",
+          "fps": 31.83,
+          "frames": 9560
+        },
+        {
+          "video": "clip2_blanket.mp4",
+          "fps": 31.83,
+          "frames": 9560
+        }
+      ]
+    },
+    {
+      "workers": 2,
+      "segment": 9,
+      "total_fps": 65.95,
+      "per_stream_fps": 32.97,
+      "min_fps": 32.97,
+      "cpu_pct": 9.3,
+      "beds_equiv": 6.59,
+      "wall_s": 301.5,
+      "streams": [
+        {
+          "video": "clip1_drift.mp4",
+          "fps": 32.98,
+          "frames": 9900
+        },
+        {
+          "video": "clip2_blanket.mp4",
+          "fps": 32.97,
+          "frames": 9900
+        }
+      ]
+    },
+    {
+      "workers": 2,
+      "segment": 10,
+      "total_fps": 65.51,
+      "per_stream_fps": 32.75,
+      "min_fps": 32.75,
+      "cpu_pct": 9.6,
+      "beds_equiv": 6.55,
+      "wall_s": 302.0,
+      "streams": [
+        {
+          "video": "clip1_drift.mp4",
+          "fps": 32.76,
+          "frames": 9840
+        },
+        {
+          "video": "clip2_blanket.mp4",
+          "fps": 32.75,
+          "frames": 9840
+        }
+      ]
+    },
+    {
+      "workers": 2,
+      "segment": 11,
+      "total_fps": 65.43,
+      "per_stream_fps": 32.72,
+      "min_fps": 32.71,
+      "cpu_pct": 9.5,
+      "beds_equiv": 6.54,
+      "wall_s": 301.5,
+      "streams": [
+        {
+          "video": "clip1_drift.mp4",
+          "fps": 32.72,
+          "frames": 9820
+        },
+        {
+          "video": "clip2_blanket.mp4",
+          "fps": 32.71,
+          "frames": 9820
+        }
+      ]
+    },
+    {
+      "workers": 2,
+      "segment": 12,
+      "total_fps": 66.46,
+      "per_stream_fps": 33.23,
+      "min_fps": 33.23,
+      "cpu_pct": 9.4,
+      "beds_equiv": 6.65,
+      "wall_s": 301.5,
+      "streams": [
+        {
+          "video": "clip1_drift.mp4",
+          "fps": 33.23,
+          "frames": 9980
+        },
+        {
+          "video": "clip2_blanket.mp4",
+          "fps": 33.23,
+          "frames": 9980
+        }
+      ]
+    },
+    {
+      "workers": 2,
+      "segment": 13,
+      "total_fps": 64.92,
+      "per_stream_fps": 32.46,
+      "min_fps": 32.46,
+      "cpu_pct": 9.8,
+      "beds_equiv": 6.49,
+      "wall_s": 301.4,
+      "streams": [
+        {
+          "video": "clip1_drift.mp4",
+          "fps": 32.46,
+          "frames": 9740
+        },
+        {
+          "video": "clip2_blanket.mp4",
+          "fps": 32.46,
+          "frames": 9740
+        }
+      ]
+    },
+    {
+      "workers": 2,
+      "segment": 14,
+      "total_fps": 64.87,
+      "per_stream_fps": 32.44,
+      "min_fps": 32.43,
+      "cpu_pct": 9.6,
+      "beds_equiv": 6.49,
+      "wall_s": 301.5,
+      "streams": [
+        {
+          "video": "clip1_drift.mp4",
+          "fps": 32.44,
+          "frames": 9740
+        },
+        {
+          "video": "clip2_blanket.mp4",
+          "fps": 32.43,
+          "frames": 9740
+        }
+      ]
+    },
+    {
+      "workers": 2,
+      "segment": 15,
+      "total_fps": 67.06,
+      "per_stream_fps": 33.53,
+      "min_fps": 33.53,
+      "cpu_pct": 9.2,
+      "beds_equiv": 6.71,
+      "wall_s": 301.4,
+      "streams": [
+        {
+          "video": "clip1_drift.mp4",
+          "fps": 33.53,
+          "frames": 10060
+        },
+        {
+          "video": "clip2_blanket.mp4",
+          "fps": 33.53,
+          "frames": 10060
+        }
+      ]
+    },
+    {
+      "workers": 2,
+      "segment": 16,
+      "total_fps": 63.98,
+      "per_stream_fps": 31.99,
+      "min_fps": 31.99,
+      "cpu_pct": 9.8,
+      "beds_equiv": 6.4,
+      "wall_s": 301.4,
+      "streams": [
+        {
+          "video": "clip2_blanket.mp4",
+          "fps": 31.99,
+          "frames": 9600
+        },
+        {
+          "video": "clip1_drift.mp4",
+          "fps": 31.99,
+          "frames": 9600
+        }
+      ]
+    },
+    {
+      "workers": 2,
+      "segment": 17,
+      "total_fps": 64.9,
+      "per_stream_fps": 32.45,
+      "min_fps": 32.45,
+      "cpu_pct": 9.6,
+      "beds_equiv": 6.49,
+      "wall_s": 302.0,
+      "streams": [
+        {
+          "video": "clip2_blanket.mp4",
+          "fps": 32.45,
+          "frames": 9740
+        },
+        {
+          "video": "clip1_drift.mp4",
+          "fps": 32.45,
+          "frames": 9760
+        }
+      ]
+    },
+    {
+      "workers": 2,
+      "segment": 18,
+      "total_fps": 65.8,
+      "per_stream_fps": 32.9,
+      "min_fps": 32.9,
+      "cpu_pct": 9.6,
+      "beds_equiv": 6.58,
+      "wall_s": 301.4,
+      "streams": [
+        {
+          "video": "clip2_blanket.mp4",
+          "fps": 32.9,
+          "frames": 9880
+        },
+        {
+          "video": "clip1_drift.mp4",
+          "fps": 32.9,
+          "frames": 9880
+        }
+      ]
+    },
+    {
+      "workers": 2,
+      "segment": 19,
+      "total_fps": 67.42,
+      "per_stream_fps": 33.71,
+      "min_fps": 33.71,
+      "cpu_pct": 8.9,
+      "beds_equiv": 6.74,
+      "wall_s": 301.4,
+      "streams": [
+        {
+          "video": "clip1_drift.mp4",
+          "fps": 33.71,
+          "frames": 10120
+        },
+        {
+          "video": "clip2_blanket.mp4",
+          "fps": 33.71,
+          "frames": 10120
+        }
+      ]
+    },
+    {
+      "workers": 2,
+      "segment": 20,
+      "total_fps": 67.07,
+      "per_stream_fps": 33.53,
+      "min_fps": 33.53,
+      "cpu_pct": 9.0,
+      "beds_equiv": 6.71,
+      "wall_s": 301.9,
+      "streams": [
+        {
+          "video": "clip1_drift.mp4",
+          "fps": 33.54,
+          "frames": 10080
+        },
+        {
+          "video": "clip2_blanket.mp4",
+          "fps": 33.53,
+          "frames": 10080
+        }
+      ]
+    },
+    {
+      "workers": 2,
+      "segment": 21,
+      "total_fps": 62.52,
+      "per_stream_fps": 31.26,
+      "min_fps": 31.26,
+      "cpu_pct": 10.4,
+      "beds_equiv": 6.25,
+      "wall_s": 301.5,
+      "streams": [
+        {
+          "video": "clip1_drift.mp4",
+          "fps": 31.26,
+          "frames": 9380
+        },
+        {
+          "video": "clip2_blanket.mp4",
+          "fps": 31.26,
+          "frames": 9380
+        }
+      ]
+    },
+    {
+      "workers": 2,
+      "segment": 22,
+      "total_fps": 63.62,
+      "per_stream_fps": 31.81,
+      "min_fps": 31.81,
+      "cpu_pct": 10.0,
+      "beds_equiv": 6.36,
+      "wall_s": 302.0,
+      "streams": [
+        {
+          "video": "clip2_blanket.mp4",
+          "fps": 31.81,
+          "frames": 9560
+        },
+        {
+          "video": "clip1_drift.mp4",
+          "fps": 31.81,
+          "frames": 9560
+        }
+      ]
+    },
+    {
+      "workers": 2,
+      "segment": 23,
+      "total_fps": 65.91,
+      "per_stream_fps": 32.95,
+      "min_fps": 32.95,
+      "cpu_pct": 9.4,
+      "beds_equiv": 6.59,
+      "wall_s": 302.0,
+      "streams": [
+        {
+          "video": "clip1_drift.mp4",
+          "fps": 32.96,
+          "frames": 9900
+        },
+        {
+          "video": "clip2_blanket.mp4",
+          "fps": 32.95,
+          "frames": 9900
+        }
+      ]
+    },
+    {
+      "workers": 3,
+      "segment": 0,
+      "total_fps": 92.45,
+      "per_stream_fps": 30.82,
+      "min_fps": 30.8,
+      "cpu_pct": 11.1,
+      "beds_equiv": 9.25,
+      "wall_s": 301.9,
+      "streams": [
+        {
+          "video": "clip1_drift.mp4",
+          "fps": 30.83,
+          "frames": 9260
+        },
+        {
+          "video": "clip2_blanket.mp4",
+          "fps": 30.82,
+          "frames": 9260
+        },
+        {
+          "video": "clip3_second_person.mp4",
+          "fps": 30.8,
+          "frames": 9260
+        }
+      ]
+    },
+    {
+      "workers": 3,
+      "segment": 1,
+      "total_fps": 92.33,
+      "per_stream_fps": 30.78,
+      "min_fps": 30.76,
+      "cpu_pct": 11.0,
+      "beds_equiv": 9.23,
+      "wall_s": 301.4,
+      "streams": [
+        {
+          "video": "clip1_drift.mp4",
+          "fps": 30.79,
+          "frames": 9240
+        },
+        {
+          "video": "clip2_blanket.mp4",
+          "fps": 30.78,
+          "frames": 9240
+        },
+        {
+          "video": "clip3_second_person.mp4",
+          "fps": 30.76,
+          "frames": 9240
+        }
+      ]
+    },
+    {
+      "workers": 3,
+      "segment": 2,
+      "total_fps": 92.42,
+      "per_stream_fps": 30.81,
+      "min_fps": 30.8,
+      "cpu_pct": 11.0,
+      "beds_equiv": 9.24,
+      "wall_s": 301.9,
+      "streams": [
+        {
+          "video": "clip3_second_person.mp4",
+          "fps": 30.8,
+          "frames": 9240
+        },
+        {
+          "video": "clip2_blanket.mp4",
+          "fps": 30.81,
+          "frames": 9260
+        },
+        {
+          "video": "clip1_drift.mp4",
+          "fps": 30.81,
+          "frames": 9260
+        }
+      ]
+    },
+    {
+      "workers": 3,
+      "segment": 3,
+      "total_fps": 92.36,
+      "per_stream_fps": 30.79,
+      "min_fps": 30.78,
+      "cpu_pct": 11.2,
+      "beds_equiv": 9.24,
+      "wall_s": 301.4,
+      "streams": [
+        {
+          "video": "clip1_drift.mp4",
+          "fps": 30.79,
+          "frames": 9240
+        },
+        {
+          "video": "clip2_blanket.mp4",
+          "fps": 30.79,
+          "frames": 9240
+        },
+        {
+          "video": "clip3_second_person.mp4",
+          "fps": 30.78,
+          "frames": 9240
+        }
+      ]
+    },
+    {
+      "workers": 3,
+      "segment": 4,
+      "total_fps": 92.37,
+      "per_stream_fps": 30.79,
+      "min_fps": 30.78,
+      "cpu_pct": 11.0,
+      "beds_equiv": 9.24,
+      "wall_s": 302.0,
+      "streams": [
+        {
+          "video": "clip2_blanket.mp4",
+          "fps": 30.79,
+          "frames": 9240
+        },
+        {
+          "video": "clip3_second_person.mp4",
+          "fps": 30.78,
+          "frames": 9240
+        },
+        {
+          "video": "clip1_drift.mp4",
+          "fps": 30.8,
+          "frames": 9260
+        }
+      ]
+    },
+    {
+      "workers": 3,
+      "segment": 5,
+      "total_fps": 92.39,
+      "per_stream_fps": 30.8,
+      "min_fps": 30.79,
+      "cpu_pct": 10.9,
+      "beds_equiv": 9.24,
+      "wall_s": 301.9,
+      "streams": [
+        {
+          "video": "clip2_blanket.mp4",
+          "fps": 30.8,
+          "frames": 9240
+        },
+        {
+          "video": "clip3_second_person.mp4",
+          "fps": 30.79,
+          "frames": 9240
+        },
+        {
+          "video": "clip1_drift.mp4",
+          "fps": 30.8,
+          "frames": 9260
+        }
+      ]
+    },
+    {
+      "workers": 3,
+      "segment": 6,
+      "total_fps": 92.25,
+      "per_stream_fps": 30.75,
+      "min_fps": 30.74,
+      "cpu_pct": 11.2,
+      "beds_equiv": 9.22,
+      "wall_s": 302.0,
+      "streams": [
+        {
+          "video": "clip1_drift.mp4",
+          "fps": 30.76,
+          "frames": 9240
+        },
+        {
+          "video": "clip2_blanket.mp4",
+          "fps": 30.75,
+          "frames": 9240
+        },
+        {
+          "video": "clip3_second_person.mp4",
+          "fps": 30.74,
+          "frames": 9240
+        }
+      ]
+    },
+    {
+      "workers": 3,
+      "segment": 7,
+      "total_fps": 92.25,
+      "per_stream_fps": 30.75,
+      "min_fps": 30.74,
+      "cpu_pct": 11.2,
+      "beds_equiv": 9.22,
+      "wall_s": 301.9,
+      "streams": [
+        {
+          "video": "clip1_drift.mp4",
+          "fps": 30.76,
+          "frames": 9240
+        },
+        {
+          "video": "clip2_blanket.mp4",
+          "fps": 30.75,
+          "frames": 9240
+        },
+        {
+          "video": "clip3_second_person.mp4",
+          "fps": 30.74,
+          "frames": 9240
+        }
+      ]
+    },
+    {
+      "workers": 3,
+      "segment": 8,
+      "total_fps": 92.21,
+      "per_stream_fps": 30.74,
+      "min_fps": 30.73,
+      "cpu_pct": 11.0,
+      "beds_equiv": 9.22,
+      "wall_s": 301.9,
+      "streams": [
+        {
+          "video": "clip3_second_person.mp4",
+          "fps": 30.73,
+          "frames": 9220
+        },
+        {
+          "video": "clip1_drift.mp4",
+          "fps": 30.74,
+          "frames": 9240
+        },
+        {
+          "video": "clip2_blanket.mp4",
+          "fps": 30.74,
+          "frames": 9240
+        }
+      ]
+    },
+    {
+      "workers": 3,
+      "segment": 9,
+      "total_fps": 92.23,
+      "per_stream_fps": 30.74,
+      "min_fps": 30.73,
+      "cpu_pct": 11.2,
+      "beds_equiv": 9.22,
+      "wall_s": 301.9,
+      "streams": [
+        {
+          "video": "clip3_second_person.mp4",
+          "fps": 30.73,
+          "frames": 9220
+        },
+        {
+          "video": "clip1_drift.mp4",
+          "fps": 30.75,
+          "frames": 9240
+        },
+        {
+          "video": "clip2_blanket.mp4",
+          "fps": 30.75,
+          "frames": 9240
+        }
+      ]
+    },
+    {
+      "workers": 3,
+      "segment": 10,
+      "total_fps": 92.07,
+      "per_stream_fps": 30.69,
+      "min_fps": 30.68,
+      "cpu_pct": 11.1,
+      "beds_equiv": 9.21,
+      "wall_s": 301.9,
+      "streams": [
+        {
+          "video": "clip1_drift.mp4",
+          "fps": 30.7,
+          "frames": 9220
+        },
+        {
+          "video": "clip2_blanket.mp4",
+          "fps": 30.69,
+          "frames": 9220
+        },
+        {
+          "video": "clip3_second_person.mp4",
+          "fps": 30.68,
+          "frames": 9220
+        }
+      ]
+    },
+    {
+      "workers": 3,
+      "segment": 11,
+      "total_fps": 92.23,
+      "per_stream_fps": 30.74,
+      "min_fps": 30.73,
+      "cpu_pct": 10.9,
+      "beds_equiv": 9.22,
+      "wall_s": 301.9,
+      "streams": [
+        {
+          "video": "clip3_second_person.mp4",
+          "fps": 30.73,
+          "frames": 9220
+        },
+        {
+          "video": "clip2_blanket.mp4",
+          "fps": 30.75,
+          "frames": 9240
+        },
+        {
+          "video": "clip1_drift.mp4",
+          "fps": 30.75,
+          "frames": 9240
+        }
+      ]
+    },
+    {
+      "workers": 3,
+      "segment": 12,
+      "total_fps": 91.9,
+      "per_stream_fps": 30.63,
+      "min_fps": 30.62,
+      "cpu_pct": 11.0,
+      "beds_equiv": 9.19,
+      "wall_s": 302.0,
+      "streams": [
+        {
+          "video": "clip1_drift.mp4",
+          "fps": 30.64,
+          "frames": 9200
+        },
+        {
+          "video": "clip2_blanket.mp4",
+          "fps": 30.64,
+          "frames": 9200
+        },
+        {
+          "video": "clip3_second_person.mp4",
+          "fps": 30.62,
+          "frames": 9200
+        }
+      ]
+    },
+    {
+      "workers": 3,
+      "segment": 13,
+      "total_fps": 92.2,
+      "per_stream_fps": 30.73,
+      "min_fps": 30.72,
+      "cpu_pct": 11.2,
+      "beds_equiv": 9.22,
+      "wall_s": 301.9,
+      "streams": [
+        {
+          "video": "clip3_second_person.mp4",
+          "fps": 30.72,
+          "frames": 9220
+        },
+        {
+          "video": "clip1_drift.mp4",
+          "fps": 30.74,
+          "frames": 9240
+        },
+        {
+          "video": "clip2_blanket.mp4",
+          "fps": 30.74,
+          "frames": 9240
+        }
+      ]
+    },
+    {
+      "workers": 3,
+      "segment": 14,
+      "total_fps": 92.17,
+      "per_stream_fps": 30.72,
+      "min_fps": 30.72,
+      "cpu_pct": 11.1,
+      "beds_equiv": 9.22,
+      "wall_s": 301.5,
+      "streams": [
+        {
+          "video": "clip1_drift.mp4",
+          "fps": 30.73,
+          "frames": 9220
+        },
+        {
+          "video": "clip2_blanket.mp4",
+          "fps": 30.72,
+          "frames": 9220
+        },
+        {
+          "video": "clip3_second_person.mp4",
+          "fps": 30.72,
+          "frames": 9220
+        }
+      ]
+    },
+    {
+      "workers": 3,
+      "segment": 15,
+      "total_fps": 92.14,
+      "per_stream_fps": 30.71,
+      "min_fps": 30.7,
+      "cpu_pct": 11.4,
+      "beds_equiv": 9.21,
+      "wall_s": 301.4,
+      "streams": [
+        {
+          "video": "clip2_blanket.mp4",
+          "fps": 30.72,
+          "frames": 9220
+        },
+        {
+          "video": "clip1_drift.mp4",
+          "fps": 30.72,
+          "frames": 9220
+        },
+        {
+          "video": "clip3_second_person.mp4",
+          "fps": 30.7,
+          "frames": 9220
+        }
+      ]
+    },
+    {
+      "workers": 3,
+      "segment": 16,
+      "total_fps": 92.26,
+      "per_stream_fps": 30.75,
+      "min_fps": 30.74,
+      "cpu_pct": 11.2,
+      "beds_equiv": 9.23,
+      "wall_s": 301.9,
+      "streams": [
+        {
+          "video": "clip1_drift.mp4",
+          "fps": 30.76,
+          "frames": 9240
+        },
+        {
+          "video": "clip2_blanket.mp4",
+          "fps": 30.76,
+          "frames": 9240
+        },
+        {
+          "video": "clip3_second_person.mp4",
+          "fps": 30.74,
+          "frames": 9240
+        }
+      ]
+    },
+    {
+      "workers": 3,
+      "segment": 17,
+      "total_fps": 92.18,
+      "per_stream_fps": 30.73,
+      "min_fps": 30.72,
+      "cpu_pct": 11.3,
+      "beds_equiv": 9.22,
+      "wall_s": 301.5,
+      "streams": [
+        {
+          "video": "clip2_blanket.mp4",
+          "fps": 30.73,
+          "frames": 9220
+        },
+        {
+          "video": "clip1_drift.mp4",
+          "fps": 30.73,
+          "frames": 9220
+        },
+        {
+          "video": "clip3_second_person.mp4",
+          "fps": 30.72,
+          "frames": 9220
+        }
+      ]
+    },
+    {
+      "workers": 3,
+      "segment": 18,
+      "total_fps": 92.0,
+      "per_stream_fps": 30.67,
+      "min_fps": 30.66,
+      "cpu_pct": 11.1,
+      "beds_equiv": 9.2,
+      "wall_s": 301.9,
+      "streams": [
+        {
+          "video": "clip3_second_person.mp4",
+          "fps": 30.66,
+          "frames": 9200
+        },
+        {
+          "video": "clip1_drift.mp4",
+          "fps": 30.67,
+          "frames": 9220
+        },
+        {
+          "video": "clip2_blanket.mp4",
+          "fps": 30.67,
+          "frames": 9220
+        }
+      ]
+    },
+    {
+      "workers": 3,
+      "segment": 19,
+      "total_fps": 92.41,
+      "per_stream_fps": 30.8,
+      "min_fps": 30.79,
+      "cpu_pct": 11.0,
+      "beds_equiv": 9.24,
+      "wall_s": 302.0,
+      "streams": [
+        {
+          "video": "clip3_second_person.mp4",
+          "fps": 30.79,
+          "frames": 9240
+        },
+        {
+          "video": "clip1_drift.mp4",
+          "fps": 30.81,
+          "frames": 9260
+        },
+        {
+          "video": "clip2_blanket.mp4",
+          "fps": 30.81,
+          "frames": 9260
+        }
+      ]
+    },
+    {
+      "workers": 3,
+      "segment": 20,
+      "total_fps": 92.11,
+      "per_stream_fps": 30.7,
+      "min_fps": 30.69,
+      "cpu_pct": 11.0,
+      "beds_equiv": 9.21,
+      "wall_s": 301.4,
+      "streams": [
+        {
+          "video": "clip2_blanket.mp4",
+          "fps": 30.71,
+          "frames": 9220
+        },
+        {
+          "video": "clip1_drift.mp4",
+          "fps": 30.71,
+          "frames": 9220
+        },
+        {
+          "video": "clip3_second_person.mp4",
+          "fps": 30.69,
+          "frames": 9220
+        }
+      ]
+    },
+    {
+      "workers": 3,
+      "segment": 21,
+      "total_fps": 92.24,
+      "per_stream_fps": 30.75,
+      "min_fps": 30.74,
+      "cpu_pct": 10.9,
+      "beds_equiv": 9.22,
+      "wall_s": 301.9,
+      "streams": [
+        {
+          "video": "clip1_drift.mp4",
+          "fps": 30.75,
+          "frames": 9240
+        },
+        {
+          "video": "clip2_blanket.mp4",
+          "fps": 30.75,
+          "frames": 9240
+        },
+        {
+          "video": "clip3_second_person.mp4",
+          "fps": 30.74,
+          "frames": 9240
+        }
+      ]
+    },
+    {
+      "workers": 3,
+      "segment": 22,
+      "total_fps": 92.3,
+      "per_stream_fps": 30.77,
+      "min_fps": 30.75,
+      "cpu_pct": 11.2,
+      "beds_equiv": 9.23,
+      "wall_s": 302.0,
+      "streams": [
+        {
+          "video": "clip2_blanket.mp4",
+          "fps": 30.78,
+          "frames": 9240
+        },
+        {
+          "video": "clip1_drift.mp4",
+          "fps": 30.77,
+          "frames": 9240
+        },
+        {
+          "video": "clip3_second_person.mp4",
+          "fps": 30.75,
+          "frames": 9240
+        }
+      ]
+    },
+    {
+      "workers": 3,
+      "segment": 23,
+      "total_fps": 91.86,
+      "per_stream_fps": 30.62,
+      "min_fps": 30.61,
+      "cpu_pct": 11.9,
+      "beds_equiv": 9.19,
+      "wall_s": 302.0,
+      "streams": [
+        {
+          "video": "clip2_blanket.mp4",
+          "fps": 30.63,
+          "frames": 9200
+        },
+        {
+          "video": "clip1_drift.mp4",
+          "fps": 30.62,
+          "frames": 9200
+        },
+        {
+          "video": "clip3_second_person.mp4",
+          "fps": 30.61,
+          "frames": 9200
+        }
+      ]
+    },
+    {
+      "workers": 4,
+      "segment": 0,
+      "total_fps": 102.6,
+      "per_stream_fps": 25.65,
+      "min_fps": 25.64,
+      "cpu_pct": 12.6,
+      "beds_equiv": 10.26,
+      "wall_s": 301.5,
+      "streams": [
+        {
+          "video": "clip4_lowlight.mp4",
+          "fps": 25.66,
+          "frames": 7700
+        },
+        {
+          "video": "clip1_drift.mp4",
+          "fps": 25.65,
+          "frames": 7700
+        },
+        {
+          "video": "clip2_blanket.mp4",
+          "fps": 25.65,
+          "frames": 7700
+        },
+        {
+          "video": "clip3_second_person.mp4",
+          "fps": 25.64,
+          "frames": 7700
+        }
+      ]
+    },
+    {
+      "workers": 4,
+      "segment": 1,
+      "total_fps": 102.68,
+      "per_stream_fps": 25.67,
+      "min_fps": 25.65,
+      "cpu_pct": 12.1,
+      "beds_equiv": 10.27,
+      "wall_s": 301.9,
+      "streams": [
+        {
+          "video": "clip4_lowlight.mp4",
+          "fps": 25.67,
+          "frames": 7700
+        },
+        {
+          "video": "clip3_second_person.mp4",
+          "fps": 25.65,
+          "frames": 7700
+        },
+        {
+          "video": "clip1_drift.mp4",
+          "fps": 25.68,
+          "frames": 7720
+        },
+        {
+          "video": "clip2_blanket.mp4",
+          "fps": 25.68,
+          "frames": 7720
+        }
+      ]
+    },
+    {
+      "workers": 4,
+      "segment": 2,
+      "total_fps": 102.7,
+      "per_stream_fps": 25.68,
+      "min_fps": 25.66,
+      "cpu_pct": 12.1,
+      "beds_equiv": 10.27,
+      "wall_s": 301.9,
+      "streams": [
+        {
+          "video": "clip3_second_person.mp4",
+          "fps": 25.66,
+          "frames": 7700
+        },
+        {
+          "video": "clip2_blanket.mp4",
+          "fps": 25.68,
+          "frames": 7720
+        },
+        {
+          "video": "clip1_drift.mp4",
+          "fps": 25.68,
+          "frames": 7720
+        },
+        {
+          "video": "clip4_lowlight.mp4",
+          "fps": 25.68,
+          "frames": 7720
+        }
+      ]
+    },
+    {
+      "workers": 4,
+      "segment": 3,
+      "total_fps": 102.7,
+      "per_stream_fps": 25.68,
+      "min_fps": 25.66,
+      "cpu_pct": 11.8,
+      "beds_equiv": 10.27,
+      "wall_s": 302.0,
+      "streams": [
+        {
+          "video": "clip3_second_person.mp4",
+          "fps": 25.66,
+          "frames": 7700
+        },
+        {
+          "video": "clip4_lowlight.mp4",
+          "fps": 25.68,
+          "frames": 7720
+        },
+        {
+          "video": "clip2_blanket.mp4",
+          "fps": 25.68,
+          "frames": 7720
+        },
+        {
+          "video": "clip1_drift.mp4",
+          "fps": 25.68,
+          "frames": 7720
+        }
+      ]
+    },
+    {
+      "workers": 4,
+      "segment": 4,
+      "total_fps": 102.5,
+      "per_stream_fps": 25.62,
+      "min_fps": 25.62,
+      "cpu_pct": 12.0,
+      "beds_equiv": 10.25,
+      "wall_s": 302.0,
+      "streams": [
+        {
+          "video": "clip4_lowlight.mp4",
+          "fps": 25.63,
+          "frames": 7700
+        },
+        {
+          "video": "clip1_drift.mp4",
+          "fps": 25.63,
+          "frames": 7700
+        },
+        {
+          "video": "clip2_blanket.mp4",
+          "fps": 25.62,
+          "frames": 7700
+        },
+        {
+          "video": "clip3_second_person.mp4",
+          "fps": 25.62,
+          "frames": 7700
+        }
+      ]
+    },
+    {
+      "workers": 4,
+      "segment": 5,
+      "total_fps": 102.44,
+      "per_stream_fps": 25.61,
+      "min_fps": 25.6,
+      "cpu_pct": 12.0,
+      "beds_equiv": 10.24,
+      "wall_s": 302.0,
+      "streams": [
+        {
+          "video": "clip3_second_person.mp4",
+          "fps": 25.6,
+          "frames": 7680
+        },
+        {
+          "video": "clip2_blanket.mp4",
+          "fps": 25.6,
+          "frames": 7680
+        },
+        {
+          "video": "clip4_lowlight.mp4",
+          "fps": 25.62,
+          "frames": 7700
+        },
+        {
+          "video": "clip1_drift.mp4",
+          "fps": 25.62,
+          "frames": 7700
+        }
+      ]
+    },
+    {
+      "workers": 4,
+      "segment": 6,
+      "total_fps": 102.46,
+      "per_stream_fps": 25.62,
+      "min_fps": 25.6,
+      "cpu_pct": 11.9,
+      "beds_equiv": 10.25,
+      "wall_s": 301.9,
+      "streams": [
+        {
+          "video": "clip3_second_person.mp4",
+          "fps": 25.6,
+          "frames": 7680
+        },
+        {
+          "video": "clip1_drift.mp4",
+          "fps": 25.62,
+          "frames": 7700
+        },
+        {
+          "video": "clip4_lowlight.mp4",
+          "fps": 25.62,
+          "frames": 7700
+        },
+        {
+          "video": "clip2_blanket.mp4",
+          "fps": 25.62,
+          "frames": 7700
+        }
+      ]
+    },
+    {
+      "workers": 4,
+      "segment": 7,
+      "total_fps": 102.51,
+      "per_stream_fps": 25.63,
+      "min_fps": 25.62,
+      "cpu_pct": 13.0,
+      "beds_equiv": 10.25,
+      "wall_s": 302.0,
+      "streams": [
+        {
+          "video": "clip1_drift.mp4",
+          "fps": 25.63,
+          "frames": 7700
+        },
+        {
+          "video": "clip2_blanket.mp4",
+          "fps": 25.63,
+          "frames": 7700
+        },
+        {
+          "video": "clip4_lowlight.mp4",
+          "fps": 25.63,
+          "frames": 7700
+        },
+        {
+          "video": "clip3_second_person.mp4",
+          "fps": 25.62,
+          "frames": 7700
+        }
+      ]
+    },
+    {
+      "workers": 4,
+      "segment": 8,
+      "total_fps": 102.37,
+      "per_stream_fps": 25.59,
+      "min_fps": 25.59,
+      "cpu_pct": 12.1,
+      "beds_equiv": 10.24,
+      "wall_s": 301.4,
+      "streams": [
+        {
+          "video": "clip1_drift.mp4",
+          "fps": 25.6,
+          "frames": 7680
+        },
+        {
+          "video": "clip2_blanket.mp4",
+          "fps": 25.59,
+          "frames": 7680
+        },
+        {
+          "video": "clip4_lowlight.mp4",
+          "fps": 25.59,
+          "frames": 7680
+        },
+        {
+          "video": "clip3_second_person.mp4",
+          "fps": 25.59,
+          "frames": 7680
+        }
+      ]
+    },
+    {
+      "workers": 4,
+      "segment": 9,
+      "total_fps": 102.2,
+      "per_stream_fps": 25.55,
+      "min_fps": 25.55,
+      "cpu_pct": 12.0,
+      "beds_equiv": 10.22,
+      "wall_s": 301.9,
+      "streams": [
+        {
+          "video": "clip4_lowlight.mp4",
+          "fps": 25.55,
+          "frames": 7680
+        },
+        {
+          "video": "clip1_drift.mp4",
+          "fps": 25.55,
+          "frames": 7680
+        },
+        {
+          "video": "clip2_blanket.mp4",
+          "fps": 25.55,
+          "frames": 7680
+        },
+        {
+          "video": "clip3_second_person.mp4",
+          "fps": 25.55,
+          "frames": 7680
+        }
+      ]
+    },
+    {
+      "workers": 4,
+      "segment": 10,
+      "total_fps": 102.7,
+      "per_stream_fps": 25.68,
+      "min_fps": 25.66,
+      "cpu_pct": 12.3,
+      "beds_equiv": 10.27,
+      "wall_s": 302.0,
+      "streams": [
+        {
+          "video": "clip3_second_person.mp4",
+          "fps": 25.66,
+          "frames": 7700
+        },
+        {
+          "video": "clip2_blanket.mp4",
+          "fps": 25.68,
+          "frames": 7720
+        },
+        {
+          "video": "clip1_drift.mp4",
+          "fps": 25.68,
+          "frames": 7720
+        },
+        {
+          "video": "clip4_lowlight.mp4",
+          "fps": 25.68,
+          "frames": 7720
+        }
+      ]
+    },
+    {
+      "workers": 4,
+      "segment": 11,
+      "total_fps": 102.79,
+      "per_stream_fps": 25.7,
+      "min_fps": 25.69,
+      "cpu_pct": 12.8,
+      "beds_equiv": 10.28,
+      "wall_s": 302.0,
+      "streams": [
+        {
+          "video": "clip1_drift.mp4",
+          "fps": 25.7,
+          "frames": 7720
+        },
+        {
+          "video": "clip2_blanket.mp4",
+          "fps": 25.7,
+          "frames": 7720
+        },
+        {
+          "video": "clip4_lowlight.mp4",
+          "fps": 25.7,
+          "frames": 7720
+        },
+        {
+          "video": "clip3_second_person.mp4",
+          "fps": 25.69,
+          "frames": 7720
+        }
+      ]
+    },
+    {
+      "workers": 4,
+      "segment": 12,
+      "total_fps": 102.65,
+      "per_stream_fps": 25.66,
+      "min_fps": 25.65,
+      "cpu_pct": 12.2,
+      "beds_equiv": 10.26,
+      "wall_s": 302.0,
+      "streams": [
+        {
+          "video": "clip2_blanket.mp4",
+          "fps": 25.67,
+          "frames": 7700
+        },
+        {
+          "video": "clip4_lowlight.mp4",
+          "fps": 25.66,
+          "frames": 7700
+        },
+        {
+          "video": "clip3_second_person.mp4",
+          "fps": 25.65,
+          "frames": 7700
+        },
+        {
+          "video": "clip1_drift.mp4",
+          "fps": 25.67,
+          "frames": 7720
+        }
+      ]
+    },
+    {
+      "workers": 4,
+      "segment": 13,
+      "total_fps": 102.45,
+      "per_stream_fps": 25.61,
+      "min_fps": 25.61,
+      "cpu_pct": 12.1,
+      "beds_equiv": 10.25,
+      "wall_s": 302.0,
+      "streams": [
+        {
+          "video": "clip1_drift.mp4",
+          "fps": 25.62,
+          "frames": 7700
+        },
+        {
+          "video": "clip2_blanket.mp4",
+          "fps": 25.61,
+          "frames": 7700
+        },
+        {
+          "video": "clip4_lowlight.mp4",
+          "fps": 25.61,
+          "frames": 7700
+        },
+        {
+          "video": "clip3_second_person.mp4",
+          "fps": 25.61,
+          "frames": 7700
+        }
+      ]
+    },
+    {
+      "workers": 4,
+      "segment": 14,
+      "total_fps": 102.65,
+      "per_stream_fps": 25.66,
+      "min_fps": 25.66,
+      "cpu_pct": 11.9,
+      "beds_equiv": 10.26,
+      "wall_s": 301.4,
+      "streams": [
+        {
+          "video": "clip2_blanket.mp4",
+          "fps": 25.67,
+          "frames": 7700
+        },
+        {
+          "video": "clip1_drift.mp4",
+          "fps": 25.66,
+          "frames": 7700
+        },
+        {
+          "video": "clip4_lowlight.mp4",
+          "fps": 25.66,
+          "frames": 7700
+        },
+        {
+          "video": "clip3_second_person.mp4",
+          "fps": 25.66,
+          "frames": 7700
+        }
+      ]
+    },
+    {
+      "workers": 4,
+      "segment": 15,
+      "total_fps": 102.8,
+      "per_stream_fps": 25.7,
+      "min_fps": 25.69,
+      "cpu_pct": 12.0,
+      "beds_equiv": 10.28,
+      "wall_s": 302.0,
+      "streams": [
+        {
+          "video": "clip2_blanket.mp4",
+          "fps": 25.71,
+          "frames": 7720
+        },
+        {
+          "video": "clip4_lowlight.mp4",
+          "fps": 25.7,
+          "frames": 7720
+        },
+        {
+          "video": "clip1_drift.mp4",
+          "fps": 25.7,
+          "frames": 7720
+        },
+        {
+          "video": "clip3_second_person.mp4",
+          "fps": 25.69,
+          "frames": 7720
+        }
+      ]
+    },
+    {
+      "workers": 4,
+      "segment": 16,
+      "total_fps": 102.54,
+      "per_stream_fps": 25.63,
+      "min_fps": 25.63,
+      "cpu_pct": 11.9,
+      "beds_equiv": 10.25,
+      "wall_s": 302.0,
+      "streams": [
+        {
+          "video": "clip2_blanket.mp4",
+          "fps": 25.64,
+          "frames": 7700
+        },
+        {
+          "video": "clip1_drift.mp4",
+          "fps": 25.64,
+          "frames": 7700
+        },
+        {
+          "video": "clip4_lowlight.mp4",
+          "fps": 25.63,
+          "frames": 7700
+        },
+        {
+          "video": "clip3_second_person.mp4",
+          "fps": 25.63,
+          "frames": 7700
+        }
+      ]
+    },
+    {
+      "workers": 4,
+      "segment": 17,
+      "total_fps": 102.35,
+      "per_stream_fps": 25.59,
+      "min_fps": 25.58,
+      "cpu_pct": 11.8,
+      "beds_equiv": 10.23,
+      "wall_s": 301.4,
+      "streams": [
+        {
+          "video": "clip1_drift.mp4",
+          "fps": 25.59,
+          "frames": 7680
+        },
+        {
+          "video": "clip4_lowlight.mp4",
+          "fps": 25.59,
+          "frames": 7680
+        },
+        {
+          "video": "clip2_blanket.mp4",
+          "fps": 25.59,
+          "frames": 7680
+        },
+        {
+          "video": "clip3_second_person.mp4",
+          "fps": 25.58,
+          "frames": 7680
+        }
+      ]
+    },
+    {
+      "workers": 4,
+      "segment": 18,
+      "total_fps": 102.19,
+      "per_stream_fps": 25.55,
+      "min_fps": 25.54,
+      "cpu_pct": 12.0,
+      "beds_equiv": 10.22,
+      "wall_s": 302.0,
+      "streams": [
+        {
+          "video": "clip2_blanket.mp4",
+          "fps": 25.55,
+          "frames": 7680
+        },
+        {
+          "video": "clip1_drift.mp4",
+          "fps": 25.55,
+          "frames": 7680
+        },
+        {
+          "video": "clip4_lowlight.mp4",
+          "fps": 25.55,
+          "frames": 7680
+        },
+        {
+          "video": "clip3_second_person.mp4",
+          "fps": 25.54,
+          "frames": 7680
+        }
+      ]
+    },
+    {
+      "workers": 4,
+      "segment": 19,
+      "total_fps": 102.87,
+      "per_stream_fps": 25.72,
+      "min_fps": 25.71,
+      "cpu_pct": 12.1,
+      "beds_equiv": 10.29,
+      "wall_s": 301.4,
+      "streams": [
+        {
+          "video": "clip1_drift.mp4",
+          "fps": 25.72,
+          "frames": 7720
+        },
+        {
+          "video": "clip2_blanket.mp4",
+          "fps": 25.72,
+          "frames": 7720
+        },
+        {
+          "video": "clip4_lowlight.mp4",
+          "fps": 25.72,
+          "frames": 7720
+        },
+        {
+          "video": "clip3_second_person.mp4",
+          "fps": 25.71,
+          "frames": 7720
+        }
+      ]
+    },
+    {
+      "workers": 4,
+      "segment": 20,
+      "total_fps": 102.31,
+      "per_stream_fps": 25.58,
+      "min_fps": 25.57,
+      "cpu_pct": 12.0,
+      "beds_equiv": 10.23,
+      "wall_s": 301.4,
+      "streams": [
+        {
+          "video": "clip1_drift.mp4",
+          "fps": 25.58,
+          "frames": 7680
+        },
+        {
+          "video": "clip4_lowlight.mp4",
+          "fps": 25.58,
+          "frames": 7680
+        },
+        {
+          "video": "clip2_blanket.mp4",
+          "fps": 25.58,
+          "frames": 7680
+        },
+        {
+          "video": "clip3_second_person.mp4",
+          "fps": 25.57,
+          "frames": 7680
+        }
+      ]
+    },
+    {
+      "workers": 4,
+      "segment": 21,
+      "total_fps": 102.83,
+      "per_stream_fps": 25.71,
+      "min_fps": 25.7,
+      "cpu_pct": 12.4,
+      "beds_equiv": 10.28,
+      "wall_s": 301.5,
+      "streams": [
+        {
+          "video": "clip1_drift.mp4",
+          "fps": 25.71,
+          "frames": 7720
+        },
+        {
+          "video": "clip2_blanket.mp4",
+          "fps": 25.71,
+          "frames": 7720
+        },
+        {
+          "video": "clip4_lowlight.mp4",
+          "fps": 25.71,
+          "frames": 7720
+        },
+        {
+          "video": "clip3_second_person.mp4",
+          "fps": 25.7,
+          "frames": 7720
+        }
+      ]
+    },
+    {
+      "workers": 4,
+      "segment": 22,
+      "total_fps": 102.6,
+      "per_stream_fps": 25.65,
+      "min_fps": 25.65,
+      "cpu_pct": 11.8,
+      "beds_equiv": 10.26,
+      "wall_s": 301.4,
+      "streams": [
+        {
+          "video": "clip1_drift.mp4",
+          "fps": 25.65,
+          "frames": 7700
+        },
+        {
+          "video": "clip4_lowlight.mp4",
+          "fps": 25.65,
+          "frames": 7700
+        },
+        {
+          "video": "clip2_blanket.mp4",
+          "fps": 25.65,
+          "frames": 7700
+        },
+        {
+          "video": "clip3_second_person.mp4",
+          "fps": 25.65,
+          "frames": 7700
+        }
+      ]
+    },
+    {
+      "workers": 4,
+      "segment": 23,
+      "total_fps": 102.44,
+      "per_stream_fps": 25.61,
+      "min_fps": 25.61,
+      "cpu_pct": 11.9,
+      "beds_equiv": 10.24,
+      "wall_s": 302.0,
+      "streams": [
+        {
+          "video": "clip1_drift.mp4",
+          "fps": 25.61,
+          "frames": 7700
+        },
+        {
+          "video": "clip2_blanket.mp4",
+          "fps": 25.61,
+          "frames": 7700
+        },
+        {
+          "video": "clip4_lowlight.mp4",
+          "fps": 25.61,
+          "frames": 7700
+        },
+        {
+          "video": "clip3_second_person.mp4",
+          "fps": 25.61,
+          "frames": 7700
+        }
+      ]
+    },
+    {
+      "workers": 6,
+      "segment": 0,
+      "total_fps": 103.46,
+      "per_stream_fps": 17.24,
+      "min_fps": 17.24,
+      "cpu_pct": 12.0,
+      "beds_equiv": 10.35,
+      "wall_s": 302.0,
+      "streams": [
+        {
+          "video": "clip4_lowlight.mp4",
+          "fps": 17.25,
+          "frames": 5180
+        },
+        {
+          "video": "clip1_drift.mp4",
+          "fps": 17.25,
+          "frames": 5180
+        },
+        {
+          "video": "clip2_blanket.mp4",
+          "fps": 17.24,
+          "frames": 5180
+        },
+        {
+          "video": "clip5_quiet.mp4",
+          "fps": 17.24,
+          "frames": 5180
+        },
+        {
+          "video": "clip4_lowlight2.mp4",
+          "fps": 17.24,
+          "frames": 5180
+        },
+        {
+          "video": "clip3_second_person.mp4",
+          "fps": 17.24,
+          "frames": 5180
+        }
+      ]
+    },
+    {
+      "workers": 6,
+      "segment": 1,
+      "total_fps": 103.07,
+      "per_stream_fps": 17.18,
+      "min_fps": 17.17,
+      "cpu_pct": 11.8,
+      "beds_equiv": 10.31,
+      "wall_s": 302.1,
+      "streams": [
+        {
+          "video": "clip1_drift.mp4",
+          "fps": 17.18,
+          "frames": 5160
+        },
+        {
+          "video": "clip4_lowlight.mp4",
+          "fps": 17.18,
+          "frames": 5160
+        },
+        {
+          "video": "clip2_blanket.mp4",
+          "fps": 17.18,
+          "frames": 5160
+        },
+        {
+          "video": "clip5_quiet.mp4",
+          "fps": 17.18,
+          "frames": 5160
+        },
+        {
+          "video": "clip4_lowlight2.mp4",
+          "fps": 17.18,
+          "frames": 5160
+        },
+        {
+          "video": "clip3_second_person.mp4",
+          "fps": 17.17,
+          "frames": 5160
+        }
+      ]
+    },
+    {
+      "workers": 6,
+      "segment": 2,
+      "total_fps": 103.3,
+      "per_stream_fps": 17.22,
+      "min_fps": 17.21,
+      "cpu_pct": 11.6,
+      "beds_equiv": 10.33,
+      "wall_s": 302.6,
+      "streams": [
+        {
+          "video": "clip1_drift.mp4",
+          "fps": 17.22,
+          "frames": 5180
+        },
+        {
+          "video": "clip2_blanket.mp4",
+          "fps": 17.22,
+          "frames": 5180
+        },
+        {
+          "video": "clip4_lowlight.mp4",
+          "fps": 17.22,
+          "frames": 5180
+        },
+        {
+          "video": "clip5_quiet.mp4",
+          "fps": 17.22,
+          "frames": 5180
+        },
+        {
+          "video": "clip4_lowlight2.mp4",
+          "fps": 17.21,
+          "frames": 5180
+        },
+        {
+          "video": "clip3_second_person.mp4",
+          "fps": 17.21,
+          "frames": 5180
+        }
+      ]
+    },
+    {
+      "workers": 6,
+      "segment": 3,
+      "total_fps": 103.35,
+      "per_stream_fps": 17.22,
+      "min_fps": 17.22,
+      "cpu_pct": 11.9,
+      "beds_equiv": 10.33,
+      "wall_s": 301.9,
+      "streams": [
+        {
+          "video": "clip1_drift.mp4",
+          "fps": 17.23,
+          "frames": 5180
+        },
+        {
+          "video": "clip2_blanket.mp4",
+          "fps": 17.23,
+          "frames": 5180
+        },
+        {
+          "video": "clip4_lowlight.mp4",
+          "fps": 17.23,
+          "frames": 5180
+        },
+        {
+          "video": "clip5_quiet.mp4",
+          "fps": 17.22,
+          "frames": 5180
+        },
+        {
+          "video": "clip4_lowlight2.mp4",
+          "fps": 17.22,
+          "frames": 5180
+        },
+        {
+          "video": "clip3_second_person.mp4",
+          "fps": 17.22,
+          "frames": 5180
+        }
+      ]
+    },
+    {
+      "workers": 6,
+      "segment": 4,
+      "total_fps": 103.25,
+      "per_stream_fps": 17.21,
+      "min_fps": 17.19,
+      "cpu_pct": 12.0,
+      "beds_equiv": 10.32,
+      "wall_s": 302.0,
+      "streams": [
+        {
+          "video": "clip4_lowlight.mp4",
+          "fps": 17.2,
+          "frames": 5160
+        },
+        {
+          "video": "clip4_lowlight2.mp4",
+          "fps": 17.2,
+          "frames": 5160
+        },
+        {
+          "video": "clip5_quiet.mp4",
+          "fps": 17.2,
+          "frames": 5160
+        },
+        {
+          "video": "clip3_second_person.mp4",
+          "fps": 17.19,
+          "frames": 5160
+        },
+        {
+          "video": "clip1_drift.mp4",
+          "fps": 17.23,
+          "frames": 5180
+        },
+        {
+          "video": "clip2_blanket.mp4",
+          "fps": 17.23,
+          "frames": 5180
+        }
+      ]
+    },
+    {
+      "workers": 6,
+      "segment": 5,
+      "total_fps": 103.09,
+      "per_stream_fps": 17.18,
+      "min_fps": 17.18,
+      "cpu_pct": 11.8,
+      "beds_equiv": 10.31,
+      "wall_s": 301.5,
+      "streams": [
+        {
+          "video": "clip1_drift.mp4",
+          "fps": 17.19,
+          "frames": 5160
+        },
+        {
+          "video": "clip4_lowlight.mp4",
+          "fps": 17.18,
+          "frames": 5160
+        },
+        {
+          "video": "clip2_blanket.mp4",
+          "fps": 17.18,
+          "frames": 5160
+        },
+        {
+          "video": "clip4_lowlight2.mp4",
+          "fps": 17.18,
+          "frames": 5160
+        },
+        {
+          "video": "clip5_quiet.mp4",
+          "fps": 17.18,
+          "frames": 5160
+        },
+        {
+          "video": "clip3_second_person.mp4",
+          "fps": 17.18,
+          "frames": 5160
+        }
+      ]
+    },
+    {
+      "workers": 6,
+      "segment": 6,
+      "total_fps": 103.21,
+      "per_stream_fps": 17.2,
+      "min_fps": 17.19,
+      "cpu_pct": 11.8,
+      "beds_equiv": 10.32,
+      "wall_s": 301.9,
+      "streams": [
+        {
+          "video": "clip2_blanket.mp4",
+          "fps": 17.2,
+          "frames": 5160
+        },
+        {
+          "video": "clip4_lowlight.mp4",
+          "fps": 17.2,
+          "frames": 5160
+        },
+        {
+          "video": "clip4_lowlight2.mp4",
+          "fps": 17.2,
+          "frames": 5160
+        },
+        {
+          "video": "clip5_quiet.mp4",
+          "fps": 17.19,
+          "frames": 5160
+        },
+        {
+          "video": "clip3_second_person.mp4",
+          "fps": 17.19,
+          "frames": 5160
+        },
+        {
+          "video": "clip1_drift.mp4",
+          "fps": 17.23,
+          "frames": 5180
+        }
+      ]
+    },
+    {
+      "workers": 6,
+      "segment": 7,
+      "total_fps": 103.15,
+      "per_stream_fps": 17.19,
+      "min_fps": 17.19,
+      "cpu_pct": 12.1,
+      "beds_equiv": 10.31,
+      "wall_s": 301.5,
+      "streams": [
+        {
+          "video": "clip4_lowlight.mp4",
+          "fps": 17.2,
+          "frames": 5160
+        },
+        {
+          "video": "clip1_drift.mp4",
+          "fps": 17.19,
+          "frames": 5160
+        },
+        {
+          "video": "clip2_blanket.mp4",
+          "fps": 17.19,
+          "frames": 5160
+        },
+        {
+          "video": "clip4_lowlight2.mp4",
+          "fps": 17.19,
+          "frames": 5160
+        },
+        {
+          "video": "clip5_quiet.mp4",
+          "fps": 17.19,
+          "frames": 5160
+        },
+        {
+          "video": "clip3_second_person.mp4",
+          "fps": 17.19,
+          "frames": 5160
+        }
+      ]
+    },
+    {
+      "workers": 6,
+      "segment": 8,
+      "total_fps": 103.19,
+      "per_stream_fps": 17.2,
+      "min_fps": 17.19,
+      "cpu_pct": 11.8,
+      "beds_equiv": 10.32,
+      "wall_s": 301.4,
+      "streams": [
+        {
+          "video": "clip1_drift.mp4",
+          "fps": 17.2,
+          "frames": 5160
+        },
+        {
+          "video": "clip4_lowlight.mp4",
+          "fps": 17.2,
+          "frames": 5160
+        },
+        {
+          "video": "clip4_lowlight2.mp4",
+          "fps": 17.2,
+          "frames": 5160
+        },
+        {
+          "video": "clip2_blanket.mp4",
+          "fps": 17.2,
+          "frames": 5160
+        },
+        {
+          "video": "clip5_quiet.mp4",
+          "fps": 17.2,
+          "frames": 5160
+        },
+        {
+          "video": "clip3_second_person.mp4",
+          "fps": 17.19,
+          "frames": 5160
+        }
+      ]
+    },
+    {
+      "workers": 6,
+      "segment": 9,
+      "total_fps": 103.33,
+      "per_stream_fps": 17.22,
+      "min_fps": 17.22,
+      "cpu_pct": 11.8,
+      "beds_equiv": 10.33,
+      "wall_s": 301.9,
+      "streams": [
+        {
+          "video": "clip4_lowlight2.mp4",
+          "fps": 17.23,
+          "frames": 5180
+        },
+        {
+          "video": "clip1_drift.mp4",
+          "fps": 17.22,
+          "frames": 5180
+        },
+        {
+          "video": "clip2_blanket.mp4",
+          "fps": 17.22,
+          "frames": 5180
+        },
+        {
+          "video": "clip4_lowlight.mp4",
+          "fps": 17.22,
+          "frames": 5180
+        },
+        {
+          "video": "clip5_quiet.mp4",
+          "fps": 17.22,
+          "frames": 5180
+        },
+        {
+          "video": "clip3_second_person.mp4",
+          "fps": 17.22,
+          "frames": 5180
+        }
+      ]
+    },
+    {
+      "workers": 6,
+      "segment": 10,
+      "total_fps": 103.54,
+      "per_stream_fps": 17.26,
+      "min_fps": 17.25,
+      "cpu_pct": 11.9,
+      "beds_equiv": 10.35,
+      "wall_s": 301.4,
+      "streams": [
+        {
+          "video": "clip1_drift.mp4",
+          "fps": 17.26,
+          "frames": 5180
+        },
+        {
+          "video": "clip2_blanket.mp4",
+          "fps": 17.26,
+          "frames": 5180
+        },
+        {
+          "video": "clip4_lowlight.mp4",
+          "fps": 17.26,
+          "frames": 5180
+        },
+        {
+          "video": "clip4_lowlight2.mp4",
+          "fps": 17.26,
+          "frames": 5180
+        },
+        {
+          "video": "clip5_quiet.mp4",
+          "fps": 17.25,
+          "frames": 5180
+        },
+        {
+          "video": "clip3_second_person.mp4",
+          "fps": 17.25,
+          "frames": 5180
+        }
+      ]
+    },
+    {
+      "workers": 6,
+      "segment": 11,
+      "total_fps": 103.45,
+      "per_stream_fps": 17.24,
+      "min_fps": 17.24,
+      "cpu_pct": 11.7,
+      "beds_equiv": 10.34,
+      "wall_s": 302.0,
+      "streams": [
+        {
+          "video": "clip1_drift.mp4",
+          "fps": 17.25,
+          "frames": 5180
+        },
+        {
+          "video": "clip4_lowlight.mp4",
+          "fps": 17.24,
+          "frames": 5180
+        },
+        {
+          "video": "clip2_blanket.mp4",
+          "fps": 17.24,
+          "frames": 5180
+        },
+        {
+          "video": "clip4_lowlight2.mp4",
+          "fps": 17.24,
+          "frames": 5180
+        },
+        {
+          "video": "clip5_quiet.mp4",
+          "fps": 17.24,
+          "frames": 5180
+        },
+        {
+          "video": "clip3_second_person.mp4",
+          "fps": 17.24,
+          "frames": 5180
+        }
+      ]
+    },
+    {
+      "workers": 6,
+      "segment": 12,
+      "total_fps": 103.33,
+      "per_stream_fps": 17.22,
+      "min_fps": 17.22,
+      "cpu_pct": 11.9,
+      "beds_equiv": 10.33,
+      "wall_s": 301.9,
+      "streams": [
+        {
+          "video": "clip1_drift.mp4",
+          "fps": 17.23,
+          "frames": 5180
+        },
+        {
+          "video": "clip4_lowlight.mp4",
+          "fps": 17.22,
+          "frames": 5180
+        },
+        {
+          "video": "clip2_blanket.mp4",
+          "fps": 17.22,
+          "frames": 5180
+        },
+        {
+          "video": "clip4_lowlight2.mp4",
+          "fps": 17.22,
+          "frames": 5180
+        },
+        {
+          "video": "clip5_quiet.mp4",
+          "fps": 17.22,
+          "frames": 5180
+        },
+        {
+          "video": "clip3_second_person.mp4",
+          "fps": 17.22,
+          "frames": 5180
+        }
+      ]
+    },
+    {
+      "workers": 6,
+      "segment": 13,
+      "total_fps": 103.17,
+      "per_stream_fps": 17.19,
+      "min_fps": 17.19,
+      "cpu_pct": 12.1,
+      "beds_equiv": 10.32,
+      "wall_s": 301.4,
+      "streams": [
+        {
+          "video": "clip1_drift.mp4",
+          "fps": 17.2,
+          "frames": 5160
+        },
+        {
+          "video": "clip4_lowlight.mp4",
+          "fps": 17.2,
+          "frames": 5160
+        },
+        {
+          "video": "clip2_blanket.mp4",
+          "fps": 17.2,
+          "frames": 5160
+        },
+        {
+          "video": "clip4_lowlight2.mp4",
+          "fps": 17.19,
+          "frames": 5160
+        },
+        {
+          "video": "clip5_quiet.mp4",
+          "fps": 17.19,
+          "frames": 5160
+        },
+        {
+          "video": "clip3_second_person.mp4",
+          "fps": 17.19,
+          "frames": 5160
+        }
+      ]
+    },
+    {
+      "workers": 6,
+      "segment": 14,
+      "total_fps": 103.16,
+      "per_stream_fps": 17.19,
+      "min_fps": 17.19,
+      "cpu_pct": 11.7,
+      "beds_equiv": 10.32,
+      "wall_s": 301.4,
+      "streams": [
+        {
+          "video": "clip2_blanket.mp4",
+          "fps": 17.2,
+          "frames": 5160
+        },
+        {
+          "video": "clip1_drift.mp4",
+          "fps": 17.2,
+          "frames": 5160
+        },
+        {
+          "video": "clip4_lowlight2.mp4",
+          "fps": 17.19,
+          "frames": 5160
+        },
+        {
+          "video": "clip4_lowlight.mp4",
+          "fps": 17.19,
+          "frames": 5160
+        },
+        {
+          "video": "clip5_quiet.mp4",
+          "fps": 17.19,
+          "frames": 5160
+        },
+        {
+          "video": "clip3_second_person.mp4",
+          "fps": 17.19,
+          "frames": 5160
+        }
+      ]
+    },
+    {
+      "workers": 6,
+      "segment": 15,
+      "total_fps": 103.29,
+      "per_stream_fps": 17.21,
+      "min_fps": 17.2,
+      "cpu_pct": 11.8,
+      "beds_equiv": 10.33,
+      "wall_s": 302.0,
+      "streams": [
+        {
+          "video": "clip5_quiet.mp4",
+          "fps": 17.2,
+          "frames": 5160
+        },
+        {
+          "video": "clip3_second_person.mp4",
+          "fps": 17.2,
+          "frames": 5160
+        },
+        {
+          "video": "clip4_lowlight.mp4",
+          "fps": 17.23,
+          "frames": 5180
+        },
+        {
+          "video": "clip1_drift.mp4",
+          "fps": 17.22,
+          "frames": 5180
+        },
+        {
+          "video": "clip2_blanket.mp4",
+          "fps": 17.22,
+          "frames": 5180
+        },
+        {
+          "video": "clip4_lowlight2.mp4",
+          "fps": 17.22,
+          "frames": 5180
+        }
+      ]
+    },
+    {
+      "workers": 6,
+      "segment": 16,
+      "total_fps": 103.49,
+      "per_stream_fps": 17.25,
+      "min_fps": 17.24,
+      "cpu_pct": 12.0,
+      "beds_equiv": 10.35,
+      "wall_s": 302.0,
+      "streams": [
+        {
+          "video": "clip2_blanket.mp4",
+          "fps": 17.25,
+          "frames": 5180
+        },
+        {
+          "video": "clip1_drift.mp4",
+          "fps": 17.25,
+          "frames": 5180
+        },
+        {
+          "video": "clip4_lowlight.mp4",
+          "fps": 17.25,
+          "frames": 5180
+        },
+        {
+          "video": "clip4_lowlight2.mp4",
+          "fps": 17.25,
+          "frames": 5180
+        },
+        {
+          "video": "clip5_quiet.mp4",
+          "fps": 17.25,
+          "frames": 5180
+        },
+        {
+          "video": "clip3_second_person.mp4",
+          "fps": 17.24,
+          "frames": 5180
+        }
+      ]
+    },
+    {
+      "workers": 6,
+      "segment": 17,
+      "total_fps": 103.27,
+      "per_stream_fps": 17.21,
+      "min_fps": 17.21,
+      "cpu_pct": 11.7,
+      "beds_equiv": 10.33,
+      "wall_s": 302.4,
+      "streams": [
+        {
+          "video": "clip1_drift.mp4",
+          "fps": 17.22,
+          "frames": 5180
+        },
+        {
+          "video": "clip4_lowlight.mp4",
+          "fps": 17.21,
+          "frames": 5180
+        },
+        {
+          "video": "clip4_lowlight2.mp4",
+          "fps": 17.21,
+          "frames": 5180
+        },
+        {
+          "video": "clip2_blanket.mp4",
+          "fps": 17.21,
+          "frames": 5180
+        },
+        {
+          "video": "clip5_quiet.mp4",
+          "fps": 17.21,
+          "frames": 5180
+        },
+        {
+          "video": "clip3_second_person.mp4",
+          "fps": 17.21,
+          "frames": 5180
+        }
+      ]
+    },
+    {
+      "workers": 6,
+      "segment": 18,
+      "total_fps": 103.28,
+      "per_stream_fps": 17.21,
+      "min_fps": 17.2,
+      "cpu_pct": 11.7,
+      "beds_equiv": 10.33,
+      "wall_s": 302.5,
+      "streams": [
+        {
+          "video": "clip3_second_person.mp4",
+          "fps": 17.2,
+          "frames": 5160
+        },
+        {
+          "video": "clip1_drift.mp4",
+          "fps": 17.22,
+          "frames": 5180
+        },
+        {
+          "video": "clip2_blanket.mp4",
+          "fps": 17.22,
+          "frames": 5180
+        },
+        {
+          "video": "clip4_lowlight.mp4",
+          "fps": 17.22,
+          "frames": 5180
+        },
+        {
+          "video": "clip4_lowlight2.mp4",
+          "fps": 17.21,
+          "frames": 5180
+        },
+        {
+          "video": "clip5_quiet.mp4",
+          "fps": 17.21,
+          "frames": 5180
+        }
+      ]
+    },
+    {
+      "workers": 6,
+      "segment": 19,
+      "total_fps": 103.33,
+      "per_stream_fps": 17.22,
+      "min_fps": 17.22,
+      "cpu_pct": 11.9,
+      "beds_equiv": 10.33,
+      "wall_s": 302.0,
+      "streams": [
+        {
+          "video": "clip1_drift.mp4",
+          "fps": 17.23,
+          "frames": 5180
+        },
+        {
+          "video": "clip2_blanket.mp4",
+          "fps": 17.22,
+          "frames": 5180
+        },
+        {
+          "video": "clip4_lowlight.mp4",
+          "fps": 17.22,
+          "frames": 5180
+        },
+        {
+          "video": "clip4_lowlight2.mp4",
+          "fps": 17.22,
+          "frames": 5180
+        },
+        {
+          "video": "clip5_quiet.mp4",
+          "fps": 17.22,
+          "frames": 5180
+        },
+        {
+          "video": "clip3_second_person.mp4",
+          "fps": 17.22,
+          "frames": 5180
+        }
+      ]
+    },
+    {
+      "workers": 6,
+      "segment": 20,
+      "total_fps": 103.39,
+      "per_stream_fps": 17.23,
+      "min_fps": 17.23,
+      "cpu_pct": 11.8,
+      "beds_equiv": 10.34,
+      "wall_s": 301.9,
+      "streams": [
+        {
+          "video": "clip1_drift.mp4",
+          "fps": 17.24,
+          "frames": 5180
+        },
+        {
+          "video": "clip4_lowlight2.mp4",
+          "fps": 17.23,
+          "frames": 5180
+        },
+        {
+          "video": "clip2_blanket.mp4",
+          "fps": 17.23,
+          "frames": 5180
+        },
+        {
+          "video": "clip5_quiet.mp4",
+          "fps": 17.23,
+          "frames": 5180
+        },
+        {
+          "video": "clip3_second_person.mp4",
+          "fps": 17.23,
+          "frames": 5180
+        },
+        {
+          "video": "clip4_lowlight.mp4",
+          "fps": 17.23,
+          "frames": 5180
+        }
+      ]
+    },
+    {
+      "workers": 6,
+      "segment": 21,
+      "total_fps": 103.44,
+      "per_stream_fps": 17.24,
+      "min_fps": 17.24,
+      "cpu_pct": 11.8,
+      "beds_equiv": 10.34,
+      "wall_s": 302.0,
+      "streams": [
+        {
+          "video": "clip1_drift.mp4",
+          "fps": 17.24,
+          "frames": 5180
+        },
+        {
+          "video": "clip2_blanket.mp4",
+          "fps": 17.24,
+          "frames": 5180
+        },
+        {
+          "video": "clip4_lowlight.mp4",
+          "fps": 17.24,
+          "frames": 5180
+        },
+        {
+          "video": "clip4_lowlight2.mp4",
+          "fps": 17.24,
+          "frames": 5180
+        },
+        {
+          "video": "clip5_quiet.mp4",
+          "fps": 17.24,
+          "frames": 5180
+        },
+        {
+          "video": "clip3_second_person.mp4",
+          "fps": 17.24,
+          "frames": 5180
+        }
+      ]
+    },
+    {
+      "workers": 6,
+      "segment": 22,
+      "total_fps": 103.28,
+      "per_stream_fps": 17.21,
+      "min_fps": 17.2,
+      "cpu_pct": 12.0,
+      "beds_equiv": 10.33,
+      "wall_s": 302.5,
+      "streams": [
+        {
+          "video": "clip3_second_person.mp4",
+          "fps": 17.2,
+          "frames": 5160
+        },
+        {
+          "video": "clip1_drift.mp4",
+          "fps": 17.22,
+          "frames": 5180
+        },
+        {
+          "video": "clip2_blanket.mp4",
+          "fps": 17.22,
+          "frames": 5180
+        },
+        {
+          "video": "clip4_lowlight.mp4",
+          "fps": 17.22,
+          "frames": 5180
+        },
+        {
+          "video": "clip5_quiet.mp4",
+          "fps": 17.21,
+          "frames": 5180
+        },
+        {
+          "video": "clip4_lowlight2.mp4",
+          "fps": 17.21,
+          "frames": 5180
+        }
+      ]
+    },
+    {
+      "workers": 6,
+      "segment": 23,
+      "total_fps": 103.36,
+      "per_stream_fps": 17.23,
+      "min_fps": 17.22,
+      "cpu_pct": 11.7,
+      "beds_equiv": 10.34,
+      "wall_s": 301.9,
+      "streams": [
+        {
+          "video": "clip1_drift.mp4",
+          "fps": 17.23,
+          "frames": 5180
+        },
+        {
+          "video": "clip4_lowlight.mp4",
+          "fps": 17.23,
+          "frames": 5180
+        },
+        {
+          "video": "clip4_lowlight2.mp4",
+          "fps": 17.23,
+          "frames": 5180
+        },
+        {
+          "video": "clip2_blanket.mp4",
+          "fps": 17.23,
+          "frames": 5180
+        },
+        {
+          "video": "clip5_quiet.mp4",
+          "fps": 17.22,
+          "frames": 5180
+        },
+        {
+          "video": "clip3_second_person.mp4",
+          "fps": 17.22,
+          "frames": 5180
+        }
+      ]
+    },
+    {
+      "workers": 8,
+      "segment": 0,
+      "total_fps": 107.33,
+      "per_stream_fps": 13.42,
+      "min_fps": 13.4,
+      "cpu_pct": 11.8,
+      "beds_equiv": 10.73,
+      "wall_s": 302.5,
+      "streams": [
+        {
+          "video": "clip3_second_person.mp4",
+          "fps": 13.4,
+          "frames": 4020
+        },
+        {
+          "video": "clip1_drift.mp4",
+          "fps": 13.42,
+          "frames": 4040
+        },
+        {
+          "video": "clip4_lowlight.mp4",
+          "fps": 13.42,
+          "frames": 4040
+        },
+        {
+          "video": "clip2_blanket.mp4",
+          "fps": 13.42,
+          "frames": 4040
+        },
+        {
+          "video": "clip1_drift.mp4",
+          "fps": 13.42,
+          "frames": 4040
+        },
+        {
+          "video": "clip5_quiet.mp4",
+          "fps": 13.42,
+          "frames": 4040
+        },
+        {
+          "video": "clip4_lowlight2.mp4",
+          "fps": 13.42,
+          "frames": 4040
+        },
+        {
+          "video": "demo.mp4",
+          "fps": 13.41,
+          "frames": 4040
+        }
+      ]
+    },
+    {
+      "workers": 8,
+      "segment": 1,
+      "total_fps": 106.97,
+      "per_stream_fps": 13.37,
+      "min_fps": 13.37,
+      "cpu_pct": 12.0,
+      "beds_equiv": 10.7,
+      "wall_s": 301.9,
+      "streams": [
+        {
+          "video": "clip1_drift.mp4",
+          "fps": 13.38,
+          "frames": 4020
+        },
+        {
+          "video": "clip2_blanket.mp4",
+          "fps": 13.37,
+          "frames": 4020
+        },
+        {
+          "video": "clip4_lowlight.mp4",
+          "fps": 13.37,
+          "frames": 4020
+        },
+        {
+          "video": "clip1_drift.mp4",
+          "fps": 13.37,
+          "frames": 4020
+        },
+        {
+          "video": "clip5_quiet.mp4",
+          "fps": 13.37,
+          "frames": 4020
+        },
+        {
+          "video": "clip4_lowlight2.mp4",
+          "fps": 13.37,
+          "frames": 4020
+        },
+        {
+          "video": "demo.mp4",
+          "fps": 13.37,
+          "frames": 4020
+        },
+        {
+          "video": "clip3_second_person.mp4",
+          "fps": 13.37,
+          "frames": 4020
+        }
+      ]
+    },
+    {
+      "workers": 8,
+      "segment": 2,
+      "total_fps": 105.44,
+      "per_stream_fps": 13.18,
+      "min_fps": 13.18,
+      "cpu_pct": 11.7,
+      "beds_equiv": 10.54,
+      "wall_s": 302.0,
+      "streams": [
+        {
+          "video": "clip1_drift.mp4",
+          "fps": 13.18,
+          "frames": 3960
+        },
+        {
+          "video": "clip4_lowlight.mp4",
+          "fps": 13.18,
+          "frames": 3960
+        },
+        {
+          "video": "clip5_quiet.mp4",
+          "fps": 13.18,
+          "frames": 3960
+        },
+        {
+          "video": "clip4_lowlight2.mp4",
+          "fps": 13.18,
+          "frames": 3960
+        },
+        {
+          "video": "clip1_drift.mp4",
+          "fps": 13.18,
+          "frames": 3960
+        },
+        {
+          "video": "demo.mp4",
+          "fps": 13.18,
+          "frames": 3960
+        },
+        {
+          "video": "clip2_blanket.mp4",
+          "fps": 13.18,
+          "frames": 3960
+        },
+        {
+          "video": "clip3_second_person.mp4",
+          "fps": 13.18,
+          "frames": 3960
+        }
+      ]
+    },
+    {
+      "workers": 8,
+      "segment": 3,
+      "total_fps": 104.23,
+      "per_stream_fps": 13.03,
+      "min_fps": 13.02,
+      "cpu_pct": 11.8,
+      "beds_equiv": 10.42,
+      "wall_s": 302.4,
+      "streams": [
+        {
+          "video": "clip1_drift.mp4",
+          "fps": 13.03,
+          "frames": 3920
+        },
+        {
+          "video": "clip4_lowlight.mp4",
+          "fps": 13.03,
+          "frames": 3920
+        },
+        {
+          "video": "clip2_blanket.mp4",
+          "fps": 13.03,
+          "frames": 3920
+        },
+        {
+          "video": "clip1_drift.mp4",
+          "fps": 13.03,
+          "frames": 3920
+        },
+        {
+          "video": "clip5_quiet.mp4",
+          "fps": 13.03,
+          "frames": 3920
+        },
+        {
+          "video": "clip4_lowlight2.mp4",
+          "fps": 13.03,
+          "frames": 3920
+        },
+        {
+          "video": "demo.mp4",
+          "fps": 13.03,
+          "frames": 3920
+        },
+        {
+          "video": "clip3_second_person.mp4",
+          "fps": 13.02,
+          "frames": 3920
+        }
+      ]
+    },
+    {
+      "workers": 8,
+      "segment": 4,
+      "total_fps": 105.26,
+      "per_stream_fps": 13.16,
+      "min_fps": 13.15,
+      "cpu_pct": 11.6,
+      "beds_equiv": 10.53,
+      "wall_s": 302.5,
+      "streams": [
+        {
+          "video": "clip1_drift.mp4",
+          "fps": 13.16,
+          "frames": 3960
+        },
+        {
+          "video": "clip4_lowlight.mp4",
+          "fps": 13.16,
+          "frames": 3960
+        },
+        {
+          "video": "clip2_blanket.mp4",
+          "fps": 13.16,
+          "frames": 3960
+        },
+        {
+          "video": "clip5_quiet.mp4",
+          "fps": 13.16,
+          "frames": 3960
+        },
+        {
+          "video": "clip4_lowlight2.mp4",
+          "fps": 13.16,
+          "frames": 3960
+        },
+        {
+          "video": "clip1_drift.mp4",
+          "fps": 13.16,
+          "frames": 3960
+        },
+        {
+          "video": "demo.mp4",
+          "fps": 13.15,
+          "frames": 3960
+        },
+        {
+          "video": "clip3_second_person.mp4",
+          "fps": 13.15,
+          "frames": 3960
+        }
+      ]
+    },
+    {
+      "workers": 8,
+      "segment": 5,
+      "total_fps": 107.3,
+      "per_stream_fps": 13.41,
+      "min_fps": 13.4,
+      "cpu_pct": 11.7,
+      "beds_equiv": 10.73,
+      "wall_s": 302.5,
+      "streams": [
+        {
+          "video": "clip3_second_person.mp4",
+          "fps": 13.4,
+          "frames": 4020
+        },
+        {
+          "video": "clip1_drift.mp4",
+          "fps": 13.42,
+          "frames": 4040
+        },
+        {
+          "video": "clip2_blanket.mp4",
+          "fps": 13.42,
+          "frames": 4040
+        },
+        {
+          "video": "clip4_lowlight.mp4",
+          "fps": 13.42,
+          "frames": 4040
+        },
+        {
+          "video": "clip5_quiet.mp4",
+          "fps": 13.41,
+          "frames": 4040
+        },
+        {
+          "video": "clip4_lowlight2.mp4",
+          "fps": 13.41,
+          "frames": 4040
+        },
+        {
+          "video": "clip1_drift.mp4",
+          "fps": 13.41,
+          "frames": 4040
+        },
+        {
+          "video": "demo.mp4",
+          "fps": 13.41,
+          "frames": 4040
+        }
+      ]
+    },
+    {
+      "workers": 8,
+      "segment": 6,
+      "total_fps": 104.23,
+      "per_stream_fps": 13.03,
+      "min_fps": 13.02,
+      "cpu_pct": 11.7,
+      "beds_equiv": 10.42,
+      "wall_s": 302.5,
+      "streams": [
+        {
+          "video": "clip1_drift.mp4",
+          "fps": 13.03,
+          "frames": 3920
+        },
+        {
+          "video": "clip2_blanket.mp4",
+          "fps": 13.03,
+          "frames": 3920
+        },
+        {
+          "video": "clip4_lowlight.mp4",
+          "fps": 13.03,
+          "frames": 3920
+        },
+        {
+          "video": "clip5_quiet.mp4",
+          "fps": 13.03,
+          "frames": 3920
+        },
+        {
+          "video": "clip1_drift.mp4",
+          "fps": 13.03,
+          "frames": 3920
+        },
+        {
+          "video": "clip4_lowlight2.mp4",
+          "fps": 13.03,
+          "frames": 3920
+        },
+        {
+          "video": "demo.mp4",
+          "fps": 13.03,
+          "frames": 3920
+        },
+        {
+          "video": "clip3_second_person.mp4",
+          "fps": 13.02,
+          "frames": 3920
+        }
+      ]
+    },
+    {
+      "workers": 8,
+      "segment": 7,
+      "total_fps": 103.17,
+      "per_stream_fps": 12.9,
+      "min_fps": 12.89,
+      "cpu_pct": 11.8,
+      "beds_equiv": 10.32,
+      "wall_s": 302.5,
+      "streams": [
+        {
+          "video": "clip1_drift.mp4",
+          "fps": 12.9,
+          "frames": 3880
+        },
+        {
+          "video": "clip2_blanket.mp4",
+          "fps": 12.9,
+          "frames": 3880
+        },
+        {
+          "video": "clip4_lowlight.mp4",
+          "fps": 12.9,
+          "frames": 3880
+        },
+        {
+          "video": "clip5_quiet.mp4",
+          "fps": 12.9,
+          "frames": 3880
+        },
+        {
+          "video": "clip4_lowlight2.mp4",
+          "fps": 12.9,
+          "frames": 3880
+        },
+        {
+          "video": "clip1_drift.mp4",
+          "fps": 12.89,
+          "frames": 3880
+        },
+        {
+          "video": "demo.mp4",
+          "fps": 12.89,
+          "frames": 3880
+        },
+        {
+          "video": "clip3_second_person.mp4",
+          "fps": 12.89,
+          "frames": 3880
+        }
+      ]
+    },
+    {
+      "workers": 8,
+      "segment": 8,
+      "total_fps": 103.2,
+      "per_stream_fps": 12.9,
+      "min_fps": 12.9,
+      "cpu_pct": 11.7,
+      "beds_equiv": 10.32,
+      "wall_s": 301.9,
+      "streams": [
+        {
+          "video": "clip1_drift.mp4",
+          "fps": 12.9,
+          "frames": 3880
+        },
+        {
+          "video": "clip4_lowlight.mp4",
+          "fps": 12.9,
+          "frames": 3880
+        },
+        {
+          "video": "clip2_blanket.mp4",
+          "fps": 12.9,
+          "frames": 3880
+        },
+        {
+          "video": "clip5_quiet.mp4",
+          "fps": 12.9,
+          "frames": 3880
+        },
+        {
+          "video": "clip4_lowlight2.mp4",
+          "fps": 12.9,
+          "frames": 3880
+        },
+        {
+          "video": "clip1_drift.mp4",
+          "fps": 12.9,
+          "frames": 3880
+        },
+        {
+          "video": "demo.mp4",
+          "fps": 12.9,
+          "frames": 3880
+        },
+        {
+          "video": "clip3_second_person.mp4",
+          "fps": 12.9,
+          "frames": 3880
+        }
+      ]
+    },
+    {
+      "workers": 8,
+      "segment": 9,
+      "total_fps": 107.53,
+      "per_stream_fps": 13.44,
+      "min_fps": 13.44,
+      "cpu_pct": 11.9,
+      "beds_equiv": 10.75,
+      "wall_s": 301.9,
+      "streams": [
+        {
+          "video": "clip4_lowlight.mp4",
+          "fps": 13.45,
+          "frames": 4040
+        },
+        {
+          "video": "clip1_drift.mp4",
+          "fps": 13.44,
+          "frames": 4040
+        },
+        {
+          "video": "clip2_blanket.mp4",
+          "fps": 13.44,
+          "frames": 4040
+        },
+        {
+          "video": "clip4_lowlight2.mp4",
+          "fps": 13.44,
+          "frames": 4040
+        },
+        {
+          "video": "clip1_drift.mp4",
+          "fps": 13.44,
+          "frames": 4040
+        },
+        {
+          "video": "clip5_quiet.mp4",
+          "fps": 13.44,
+          "frames": 4040
+        },
+        {
+          "video": "demo.mp4",
+          "fps": 13.44,
+          "frames": 4040
+        },
+        {
+          "video": "clip3_second_person.mp4",
+          "fps": 13.44,
+          "frames": 4040
+        }
+      ]
+    },
+    {
+      "workers": 8,
+      "segment": 10,
+      "total_fps": 104.66,
+      "per_stream_fps": 13.08,
+      "min_fps": 13.08,
+      "cpu_pct": 11.7,
+      "beds_equiv": 10.47,
+      "wall_s": 302.4,
+      "streams": [
+        {
+          "video": "clip1_drift.mp4",
+          "fps": 13.09,
+          "frames": 3940
+        },
+        {
+          "video": "clip2_blanket.mp4",
+          "fps": 13.09,
+          "frames": 3940
+        },
+        {
+          "video": "clip4_lowlight.mp4",
+          "fps": 13.08,
+          "frames": 3940
+        },
+        {
+          "video": "clip5_quiet.mp4",
+          "fps": 13.08,
+          "frames": 3940
+        },
+        {
+          "video": "clip1_drift.mp4",
+          "fps": 13.08,
+          "frames": 3940
+        },
+        {
+          "video": "clip4_lowlight2.mp4",
+          "fps": 13.08,
+          "frames": 3940
+        },
+        {
+          "video": "demo.mp4",
+          "fps": 13.08,
+          "frames": 3940
+        },
+        {
+          "video": "clip3_second_person.mp4",
+          "fps": 13.08,
+          "frames": 3940
+        }
+      ]
+    },
+    {
+      "workers": 8,
+      "segment": 11,
+      "total_fps": 103.39,
+      "per_stream_fps": 12.92,
+      "min_fps": 12.92,
+      "cpu_pct": 11.6,
+      "beds_equiv": 10.34,
+      "wall_s": 301.4,
+      "streams": [
+        {
+          "video": "clip1_drift.mp4",
+          "fps": 12.93,
+          "frames": 3880
+        },
+        {
+          "video": "clip4_lowlight.mp4",
+          "fps": 12.93,
+          "frames": 3880
+        },
+        {
+          "video": "clip2_blanket.mp4",
+          "fps": 12.93,
+          "frames": 3880
+        },
+        {
+          "video": "clip5_quiet.mp4",
+          "fps": 12.92,
+          "frames": 3880
+        },
+        {
+          "video": "clip1_drift.mp4",
+          "fps": 12.92,
+          "frames": 3880
+        },
+        {
+          "video": "clip4_lowlight2.mp4",
+          "fps": 12.92,
+          "frames": 3880
+        },
+        {
+          "video": "demo.mp4",
+          "fps": 12.92,
+          "frames": 3880
+        },
+        {
+          "video": "clip3_second_person.mp4",
+          "fps": 12.92,
+          "frames": 3880
+        }
+      ]
+    },
+    {
+      "workers": 8,
+      "segment": 12,
+      "total_fps": 103.4,
+      "per_stream_fps": 12.93,
+      "min_fps": 12.92,
+      "cpu_pct": 11.9,
+      "beds_equiv": 10.34,
+      "wall_s": 301.5,
+      "streams": [
+        {
+          "video": "clip1_drift.mp4",
+          "fps": 12.93,
+          "frames": 3880
+        },
+        {
+          "video": "clip2_blanket.mp4",
+          "fps": 12.93,
+          "frames": 3880
+        },
+        {
+          "video": "clip4_lowlight.mp4",
+          "fps": 12.93,
+          "frames": 3880
+        },
+        {
+          "video": "clip5_quiet.mp4",
+          "fps": 12.93,
+          "frames": 3880
+        },
+        {
+          "video": "clip4_lowlight2.mp4",
+          "fps": 12.92,
+          "frames": 3880
+        },
+        {
+          "video": "clip1_drift.mp4",
+          "fps": 12.92,
+          "frames": 3880
+        },
+        {
+          "video": "demo.mp4",
+          "fps": 12.92,
+          "frames": 3880
+        },
+        {
+          "video": "clip3_second_person.mp4",
+          "fps": 12.92,
+          "frames": 3880
+        }
+      ]
+    },
+    {
+      "workers": 8,
+      "segment": 13,
+      "total_fps": 105.72,
+      "per_stream_fps": 13.21,
+      "min_fps": 13.2,
+      "cpu_pct": 11.7,
+      "beds_equiv": 10.57,
+      "wall_s": 302.4,
+      "streams": [
+        {
+          "video": "demo.mp4",
+          "fps": 13.2,
+          "frames": 3960
+        },
+        {
+          "video": "clip3_second_person.mp4",
+          "fps": 13.2,
+          "frames": 3960
+        },
+        {
+          "video": "clip2_blanket.mp4",
+          "fps": 13.22,
+          "frames": 3980
+        },
+        {
+          "video": "clip1_drift.mp4",
+          "fps": 13.22,
+          "frames": 3980
+        },
+        {
+          "video": "clip4_lowlight.mp4",
+          "fps": 13.22,
+          "frames": 3980
+        },
+        {
+          "video": "clip5_quiet.mp4",
+          "fps": 13.22,
+          "frames": 3980
+        },
+        {
+          "video": "clip4_lowlight2.mp4",
+          "fps": 13.22,
+          "frames": 3980
+        },
+        {
+          "video": "clip1_drift.mp4",
+          "fps": 13.22,
+          "frames": 3980
+        }
+      ]
+    },
+    {
+      "workers": 8,
+      "segment": 14,
+      "total_fps": 103.56,
+      "per_stream_fps": 12.95,
+      "min_fps": 12.93,
+      "cpu_pct": 11.6,
+      "beds_equiv": 10.36,
+      "wall_s": 302.4,
+      "streams": [
+        {
+          "video": "demo.mp4",
+          "fps": 12.93,
+          "frames": 3880
+        },
+        {
+          "video": "clip3_second_person.mp4",
+          "fps": 12.93,
+          "frames": 3880
+        },
+        {
+          "video": "clip1_drift.mp4",
+          "fps": 12.95,
+          "frames": 3900
+        },
+        {
+          "video": "clip4_lowlight.mp4",
+          "fps": 12.95,
+          "frames": 3900
+        },
+        {
+          "video": "clip2_blanket.mp4",
+          "fps": 12.95,
+          "frames": 3900
+        },
+        {
+          "video": "clip1_drift.mp4",
+          "fps": 12.95,
+          "frames": 3900
+        },
+        {
+          "video": "clip5_quiet.mp4",
+          "fps": 12.95,
+          "frames": 3900
+        },
+        {
+          "video": "clip4_lowlight2.mp4",
+          "fps": 12.95,
+          "frames": 3900
+        }
+      ]
+    },
+    {
+      "workers": 8,
+      "segment": 15,
+      "total_fps": 103.21,
+      "per_stream_fps": 12.9,
+      "min_fps": 12.9,
+      "cpu_pct": 11.6,
+      "beds_equiv": 10.32,
+      "wall_s": 301.9,
+      "streams": [
+        {
+          "video": "clip1_drift.mp4",
+          "fps": 12.91,
+          "frames": 3880
+        },
+        {
+          "video": "clip2_blanket.mp4",
+          "fps": 12.9,
+          "frames": 3880
+        },
+        {
+          "video": "clip1_drift.mp4",
+          "fps": 12.9,
+          "frames": 3880
+        },
+        {
+          "video": "clip4_lowlight.mp4",
+          "fps": 12.9,
+          "frames": 3880
+        },
+        {
+          "video": "clip4_lowlight2.mp4",
+          "fps": 12.9,
+          "frames": 3880
+        },
+        {
+          "video": "clip5_quiet.mp4",
+          "fps": 12.9,
+          "frames": 3880
+        },
+        {
+          "video": "clip3_second_person.mp4",
+          "fps": 12.9,
+          "frames": 3880
+        },
+        {
+          "video": "demo.mp4",
+          "fps": 12.9,
+          "frames": 3880
+        }
+      ]
+    },
+    {
+      "workers": 8,
+      "segment": 16,
+      "total_fps": 104.87,
+      "per_stream_fps": 13.11,
+      "min_fps": 13.1,
+      "cpu_pct": 20.0,
+      "beds_equiv": 10.49,
+      "wall_s": 302.0,
+      "streams": [
+        {
+          "video": "clip1_drift.mp4",
+          "fps": 13.11,
+          "frames": 3940
+        },
+        {
+          "video": "clip4_lowlight.mp4",
+          "fps": 13.11,
+          "frames": 3940
+        },
+        {
+          "video": "clip2_blanket.mp4",
+          "fps": 13.11,
+          "frames": 3940
+        },
+        {
+          "video": "clip5_quiet.mp4",
+          "fps": 13.11,
+          "frames": 3940
+        },
+        {
+          "video": "clip1_drift.mp4",
+          "fps": 13.11,
+          "frames": 3940
+        },
+        {
+          "video": "clip4_lowlight2.mp4",
+          "fps": 13.11,
+          "frames": 3940
+        },
+        {
+          "video": "demo.mp4",
+          "fps": 13.11,
+          "frames": 3940
+        },
+        {
+          "video": "clip3_second_person.mp4",
+          "fps": 13.1,
+          "frames": 3940
+        }
+      ]
+    },
+    {
+      "workers": 8,
+      "segment": 17,
+      "total_fps": 103.0,
+      "per_stream_fps": 12.88,
+      "min_fps": 12.87,
+      "cpu_pct": 11.9,
+      "beds_equiv": 10.3,
+      "wall_s": 303.0,
+      "streams": [
+        {
+          "video": "clip1_drift.mp4",
+          "fps": 12.88,
+          "frames": 3880
+        },
+        {
+          "video": "clip2_blanket.mp4",
+          "fps": 12.88,
+          "frames": 3880
+        },
+        {
+          "video": "clip4_lowlight.mp4",
+          "fps": 12.88,
+          "frames": 3880
+        },
+        {
+          "video": "clip5_quiet.mp4",
+          "fps": 12.88,
+          "frames": 3880
+        },
+        {
+          "video": "clip4_lowlight2.mp4",
+          "fps": 12.87,
+          "frames": 3880
+        },
+        {
+          "video": "clip1_drift.mp4",
+          "fps": 12.87,
+          "frames": 3880
+        },
+        {
+          "video": "demo.mp4",
+          "fps": 12.87,
+          "frames": 3880
+        },
+        {
+          "video": "clip3_second_person.mp4",
+          "fps": 12.87,
+          "frames": 3880
+        }
+      ]
+    },
+    {
+      "workers": 8,
+      "segment": 18,
+      "total_fps": 103.2,
+      "per_stream_fps": 12.9,
+      "min_fps": 12.9,
+      "cpu_pct": 11.8,
+      "beds_equiv": 10.32,
+      "wall_s": 301.9,
+      "streams": [
+        {
+          "video": "clip1_drift.mp4",
+          "fps": 12.9,
+          "frames": 3880
+        },
+        {
+          "video": "clip4_lowlight.mp4",
+          "fps": 12.9,
+          "frames": 3880
+        },
+        {
+          "video": "clip2_blanket.mp4",
+          "fps": 12.9,
+          "frames": 3880
+        },
+        {
+          "video": "clip1_drift.mp4",
+          "fps": 12.9,
+          "frames": 3880
+        },
+        {
+          "video": "clip5_quiet.mp4",
+          "fps": 12.9,
+          "frames": 3880
+        },
+        {
+          "video": "clip4_lowlight2.mp4",
+          "fps": 12.9,
+          "frames": 3880
+        },
+        {
+          "video": "demo.mp4",
+          "fps": 12.9,
+          "frames": 3880
+        },
+        {
+          "video": "clip3_second_person.mp4",
+          "fps": 12.9,
+          "frames": 3880
+        }
+      ]
+    },
+    {
+      "workers": 8,
+      "segment": 19,
+      "total_fps": 103.52,
+      "per_stream_fps": 12.94,
+      "min_fps": 12.93,
+      "cpu_pct": 11.9,
+      "beds_equiv": 10.35,
+      "wall_s": 301.9,
+      "streams": [
+        {
+          "video": "clip2_blanket.mp4",
+          "fps": 12.93,
+          "frames": 3880
+        },
+        {
+          "video": "clip5_quiet.mp4",
+          "fps": 12.93,
+          "frames": 3880
+        },
+        {
+          "video": "clip4_lowlight2.mp4",
+          "fps": 12.93,
+          "frames": 3880
+        },
+        {
+          "video": "clip1_drift.mp4",
+          "fps": 12.93,
+          "frames": 3880
+        },
+        {
+          "video": "demo.mp4",
+          "fps": 12.93,
+          "frames": 3880
+        },
+        {
+          "video": "clip3_second_person.mp4",
+          "fps": 12.93,
+          "frames": 3880
+        },
+        {
+          "video": "clip1_drift.mp4",
+          "fps": 12.97,
+          "frames": 3900
+        },
+        {
+          "video": "clip4_lowlight.mp4",
+          "fps": 12.97,
+          "frames": 3900
+        }
+      ]
+    },
+    {
+      "workers": 8,
+      "segment": 20,
+      "total_fps": 103.32,
+      "per_stream_fps": 12.91,
+      "min_fps": 12.91,
+      "cpu_pct": 11.7,
+      "beds_equiv": 10.33,
+      "wall_s": 302.0,
+      "streams": [
+        {
+          "video": "clip1_drift.mp4",
+          "fps": 12.92,
+          "frames": 3880
+        },
+        {
+          "video": "clip4_lowlight.mp4",
+          "fps": 12.92,
+          "frames": 3880
+        },
+        {
+          "video": "clip2_blanket.mp4",
+          "fps": 12.92,
+          "frames": 3880
+        },
+        {
+          "video": "clip5_quiet.mp4",
+          "fps": 12.92,
+          "frames": 3880
+        },
+        {
+          "video": "clip4_lowlight2.mp4",
+          "fps": 12.91,
+          "frames": 3880
+        },
+        {
+          "video": "clip1_drift.mp4",
+          "fps": 12.91,
+          "frames": 3880
+        },
+        {
+          "video": "demo.mp4",
+          "fps": 12.91,
+          "frames": 3880
+        },
+        {
+          "video": "clip3_second_person.mp4",
+          "fps": 12.91,
+          "frames": 3880
+        }
+      ]
+    },
+    {
+      "workers": 8,
+      "segment": 21,
+      "total_fps": 107.83,
+      "per_stream_fps": 13.48,
+      "min_fps": 13.47,
+      "cpu_pct": 17.0,
+      "beds_equiv": 10.78,
+      "wall_s": 302.5,
+      "streams": [
+        {
+          "video": "clip1_drift.mp4",
+          "fps": 13.48,
+          "frames": 4060
+        },
+        {
+          "video": "clip4_lowlight.mp4",
+          "fps": 13.48,
+          "frames": 4060
+        },
+        {
+          "video": "clip2_blanket.mp4",
+          "fps": 13.48,
+          "frames": 4060
+        },
+        {
+          "video": "clip4_lowlight2.mp4",
+          "fps": 13.48,
+          "frames": 4060
+        },
+        {
+          "video": "clip5_quiet.mp4",
+          "fps": 13.48,
+          "frames": 4060
+        },
+        {
+          "video": "demo.mp4",
+          "fps": 13.48,
+          "frames": 4060
+        },
+        {
+          "video": "clip1_drift.mp4",
+          "fps": 13.48,
+          "frames": 4060
+        },
+        {
+          "video": "clip3_second_person.mp4",
+          "fps": 13.47,
+          "frames": 4060
+        }
+      ]
+    },
+    {
+      "workers": 8,
+      "segment": 22,
+      "total_fps": 104.73,
+      "per_stream_fps": 13.09,
+      "min_fps": 13.09,
+      "cpu_pct": 12.8,
+      "beds_equiv": 10.47,
+      "wall_s": 302.4,
+      "streams": [
+        {
+          "video": "clip1_drift.mp4",
+          "fps": 13.1,
+          "frames": 3940
+        },
+        {
+          "video": "clip4_lowlight.mp4",
+          "fps": 13.09,
+          "frames": 3940
+        },
+        {
+          "video": "clip2_blanket.mp4",
+          "fps": 13.09,
+          "frames": 3940
+        },
+        {
+          "video": "clip5_quiet.mp4",
+          "fps": 13.09,
+          "frames": 3940
+        },
+        {
+          "video": "clip1_drift.mp4",
+          "fps": 13.09,
+          "frames": 3940
+        },
+        {
+          "video": "clip4_lowlight2.mp4",
+          "fps": 13.09,
+          "frames": 3940
+        },
+        {
+          "video": "demo.mp4",
+          "fps": 13.09,
+          "frames": 3940
+        },
+        {
+          "video": "clip3_second_person.mp4",
+          "fps": 13.09,
+          "frames": 3940
+        }
+      ]
+    },
+    {
+      "workers": 8,
+      "segment": 23,
+      "total_fps": 103.59,
+      "per_stream_fps": 12.95,
+      "min_fps": 12.93,
+      "cpu_pct": 11.9,
+      "beds_equiv": 10.36,
+      "wall_s": 302.4,
+      "streams": [
+        {
+          "video": "clip5_quiet.mp4",
+          "fps": 12.93,
+          "frames": 3880
+        },
+        {
+          "video": "demo.mp4",
+          "fps": 12.93,
+          "frames": 3880
+        },
+        {
+          "video": "clip3_second_person.mp4",
+          "fps": 12.93,
+          "frames": 3880
+        },
+        {
+          "video": "clip1_drift.mp4",
+          "fps": 12.96,
+          "frames": 3900
+        },
+        {
+          "video": "clip2_blanket.mp4",
+          "fps": 12.96,
+          "frames": 3900
+        },
+        {
+          "video": "clip4_lowlight.mp4",
+          "fps": 12.96,
+          "frames": 3900
+        },
+        {
+          "video": "clip4_lowlight2.mp4",
+          "fps": 12.96,
+          "frames": 3900
+        },
+        {
+          "video": "clip1_drift.mp4",
+          "fps": 12.96,
+          "frames": 3900
+        }
+      ]
+    }
+  ]
+}
