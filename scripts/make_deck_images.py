@@ -210,7 +210,7 @@ def wait_for_alert(port: int, timeout: float) -> dict:
         f"http://localhost:{port} 看發生什麼事。")
 
 
-def shoot(port: int, out_dir: Path) -> bool:
+def shoot(port: int, out_dir: Path, lang: str = "zh") -> bool:
     """用 Playwright 截護理站的兩張圖。沒有 Playwright 就回 False。"""
     try:
         from playwright.sync_api import sync_playwright
@@ -223,7 +223,7 @@ def shoot(port: int, out_dir: Path) -> bool:
             for tag, view, (w, h), what in STATION_SHOTS:
                 page = browser.new_page(viewport={"width": w, "height": h},
                                         device_scale_factor=2)
-                page.goto(f"http://127.0.0.1:{port}/",
+                page.goto(f"http://127.0.0.1:{port}/?lang={lang}",
                           wait_until="networkidle")
                 if view != "ward":
                     page.click(f'.nav[data-v="{view}"]')
@@ -261,6 +261,9 @@ def main() -> None:
     ap.add_argument("--reuse", action="store_true",
                     help="已經算繪過的 mp4 就不要重跑（只想換秒數時用）")
     ap.add_argument("--timeout", type=float, default=180.0)
+    ap.add_argument("--lang", choices=["zh", "en"], default="zh",
+                    help="護理站截圖的語言。en 需要先套用英文模式"
+                         "（add_english_mode.py）")
     ap.add_argument("--keep-station", action="store_true",
                     help="截完圖不要關伺服器，留著自己看")
     args = ap.parse_args()
@@ -293,18 +296,31 @@ def main() -> None:
         srv = subprocess.Popen(
             [sys.executable, str(ROOT / "scripts" / "nurse_station.py"),
              "--port", str(args.port), "--demo"],
-            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+            env={**os.environ, "DIALYSIGHT_LANG": args.lang})
         try:
             wait_for_alert(args.port, args.timeout)
-            if shoot(args.port, out_dir):
+            if shoot(args.port, out_dir, args.lang):
                 made += ["IMG-5b", "IMG-5c"]
             else:
-                print("\n      ✗ 沒有安裝 Playwright，無法自動截圖。")
-                print("        裝起來（一次就好）：")
+                # ★ 把「哪一個 Python」印出來。這個專案已經踩過兩次
+                #   「裝在一個環境、跑在另一個環境」：hailo_platform 裝在
+                #   venv 裡但在外面跑，playwright 裝在系統 Python 但在
+                #   venv 裡跑。訊息只說「沒安裝」會讓人再裝一次到同一個
+                #   錯的地方。
+                print("\n      ✗ 這個 Python 裡沒有 Playwright：")
+                print(f"          {sys.executable}")
+                print("        裝到**同一個** Python（提示字元要有 (.venv)）：")
+                print("          .venv\\Scripts\\activate")
                 print("          pip install playwright")
-                print("          playwright install chromium")
-                print(f"        或現在自己截：開 http://localhost:{args.port}"
-                      f"（總覽）與 /records（紀錄頁）")
+                print("        瀏覽器本體裝在 %LOCALAPPDATA%\\ms-playwright，"
+                      "跨環境共用，")
+                print("        所以 `playwright install chromium` 跑過一次"
+                      "就不用再跑。")
+                print(f"\n        或現在自己截：開 http://localhost:{args.port}")
+                print("        總覽直接截；紀錄頁要**點左側「紀錄整理」**，"
+                      "不要改網址")
+                print("        （/records 是 hash 路由，直接開會停在總覽）")
                 args.keep_station = True
             if args.keep_station:
                 print(f"\n      伺服器留在 http://localhost:{args.port}"

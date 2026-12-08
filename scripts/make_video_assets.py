@@ -140,8 +140,17 @@ def compare(key: str, files: dict, clips_dir: Path, kp_dir: Path,
     return out
 
 
-def station(port: int, out_dir: Path, timeout: float) -> Path | None:
-    """錄一段護理站操作：告警 → 點開 → 確認處理 → 紀錄簽核。"""
+def station(port: int, out_dir: Path, timeout: float,
+            lang: str = "zh") -> Path | None:
+    """錄一段護理站操作：告警 → 點開 → 確認處理 → 紀錄簽核。
+
+    lang="en" 需要先套用英文模式（佳彣的 add_english_mode.py）。
+    套用之後兩條路都通：伺服器端吃 DIALYSIGHT_LANG=en，網址吃 ?lang=en。
+    這裡兩個都給 —— 伺服器端決定預設，網址確保這一次連線一定是英文。
+
+    ★ 本函式的選擇器全部是 class / id，不依賴任何顯示文字，所以
+      翻譯層換掉文案不會讓錄影腳本失效。
+    """
     try:
         from playwright.sync_api import sync_playwright
     except ImportError:
@@ -150,11 +159,12 @@ def station(port: int, out_dir: Path, timeout: float) -> Path | None:
         print("        .venv\\Scripts\\activate && pip install playwright")
         return None
 
+    env = {**os.environ, "DIALYSIGHT_LANG": lang}
     srv = subprocess.Popen(
         [sys.executable, str(ROOT / "scripts" / "nurse_station.py"),
          "--port", str(port), "--demo"],
-        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    raw = out_dir / "_station_raw"
+        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=env)
+    raw = out_dir / f"_station_raw_{lang}"
     raw.mkdir(parents=True, exist_ok=True)
     try:
         # 先等到真的有待確認告警再開錄，不然影片前半段是空等
@@ -182,7 +192,8 @@ def station(port: int, out_dir: Path, timeout: float) -> Path | None:
                 record_video_dir=str(raw),
                 record_video_size={"width": 1600, "height": 900})
             page = ctx.new_page()
-            page.goto(f"http://127.0.0.1:{port}/", wait_until="networkidle")
+            page.goto(f"http://127.0.0.1:{port}/?lang={lang}",
+                      wait_until="networkidle")
 
             def beat(sec: float, say: str) -> None:
                 print(f"        · {say}")
@@ -219,14 +230,14 @@ def station(port: int, out_dir: Path, timeout: float) -> Path | None:
     if webm is None:
         print("      ✗ Playwright 沒有寫出影片")
         return None
-    final = out_dir / "station.webm"
+    final = out_dir / f"station_{lang}.webm"
     shutil.move(str(webm), str(final))
     shutil.rmtree(raw, ignore_errors=True)
 
     # 剪接軟體多半吃 mp4，有 ffmpeg 就轉一份
     ff = shutil.which("ffmpeg")
     if ff:
-        mp4 = out_dir / "station.mp4"
+        mp4 = out_dir / f"station_{lang}.mp4"
         subprocess.run([ff, "-y", "-loglevel", "error", "-i", str(final),
                         "-c:v", "libx264", "-pix_fmt", "yuv420p", str(mp4)],
                        check=False)
@@ -291,7 +302,7 @@ def cutlist(out_dir: Path, report: Path, made: list[str]) -> None:
             L.append(f"- 不可信原因：{cz}")
         L.append("")
 
-    L += ["## station",
+    L += ["## station（中文 station_zh、英文 station_en）",
           "",
           "錄影本身就是照順序走的，整段可用：",
           "",
@@ -333,6 +344,10 @@ def main() -> None:
     ap.add_argument("--port", type=int, default=8422)
     ap.add_argument("--hef", default=None)
     ap.add_argument("--timeout", type=float, default=180.0)
+    ap.add_argument("--lang", choices=["zh", "en", "both"], default="both",
+                    help="護理站錄影的語言。en 需要先套用英文模式"
+                         "（add_english_mode.py）。預設兩種都錄 —— 多一趟"
+                         "只要 40 秒，而剪接的人就不必回頭要檔案。")
     args = ap.parse_args()
 
     out_dir = (ROOT / args.out_dir).resolve()
@@ -365,10 +380,13 @@ def main() -> None:
             print()
 
     if args.only in (None, "station"):
-        print(f"[station] 啟動護理站 --demo（埠 {args.port}）")
-        if station(args.port, out_dir, args.timeout):
-            made.append("station")
-        print()
+        langs = ["zh", "en"] if args.lang == "both" else [args.lang]
+        for i, lg in enumerate(langs):
+            print(f"[station_{lg}] 啟動護理站 --demo"
+                  f"（埠 {args.port + i}，語言 {lg}）")
+            if station(args.port + i, out_dir, args.timeout, lg):
+                made.append(f"station_{lg}")
+            print()
 
     cutlist(out_dir, kp_dir / "report.json", made)
 
