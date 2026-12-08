@@ -115,6 +115,9 @@ def main() -> None:
         layout=layout,
         thresholds=thresholds_from_config(cfg),
         primary_feature=cfg["features"]["enabled"][0],
+        # 面板要同時顯示「選定的取樣率」與「牆鐘算繪速率」，否則離線
+        # 算繪出來的畫面會寫著 22 FPS，和「每床節流到 10 FPS」打架。
+        input_fps=(cfg.get("inference") or {}).get("target_fps"),
     )
 
     fps = probe_fps(args.video)

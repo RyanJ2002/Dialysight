@@ -200,6 +200,10 @@ T = {
     "session": ("Session", "本次治療"),
     "events_n": ("Events: {n}", "事件 {n} 筆"),
     "infer": ("infer {v:.0f} ms", "推論 {v:.0f} ms"),
+    # in  = 選定的取樣率（影片時間的每秒幾格）
+    # proc = 牆鐘算繪速率（真實時間的每秒幾格）
+    # 兩者不同量綱，所以各自標名字 —— 見 DemoRenderer.__init__ 的說明
+    "fps2": ("in {i:.0f} · proc {p:.0f} FPS", "輸入 {i:.0f} · 處理 {p:.0f} FPS"),
     "keys": ("L language · Q quit", "L 切換語言 · Q 離開"),
     "cmp_title": ("Same video · same input", "同一段影片 · 同一份輸入"),
     "cmp_base": ("Single threshold (control)", "單一閾值（對照組）"),
@@ -640,7 +644,20 @@ class DemoRenderer:
 
     def __init__(self, layout: Optional[LayoutConfig] = None,
                  thresholds: Optional[dict[str, float]] = None,
-                 primary_feature: str = "arm_displacement"):
+                 primary_feature: str = "arm_displacement",
+                 input_fps: Optional[float] = None):
+        # ★ input_fps 是 inference.target_fps —— 我們**選定**的取樣率。
+        #
+        #   面板原本只顯示一個 FPS，而那個是**牆鐘算繪速率**
+        #   （1 / 每格之間的真實時間）。離線跑檔案時迴圈能跑多快就跑多快，
+        #   所以畫面上會出現 18–22 FPS，而簡報寫的是「每床節流到 10 FPS」。
+        #   兩個都對，但量的是不同的秒 —— 一個是影片時間，一個是真實時間。
+        #   截圖放進簡報時那是個會被追問的矛盾。
+        #
+        #   兩個一起顯示之後，差距本身變成診斷資訊：接真相機時兩者都該
+        #   貼近 10，而 proc 掉到 in 以下就代表主機跟不上 —— 那正是
+        #   base.py 的幀率稽核在盯的事（時間戳會開始落後牆鐘）。
+        self.input_fps = float(input_fps) if input_fps else None
         self.L = layout or LayoutConfig()
         self.thresholds = {"enter": 0.15, "exit": 0.10, "t_enter": 1.0,
                            "t_confirm": 5.0, "t_exit": 3.0, "cooldown": 30.0}
@@ -1384,7 +1401,10 @@ class DemoRenderer:
         cx = ix + 22 + p.width(device, 12, "bold") + 18
         stats = []
         if self._fps is not None:
-            stats.append(f"{self._fps:.0f} FPS")
+            # 知道取樣率就兩個都寫，而且各自標名字。只寫一個數字會被
+            # 當成「系統跑在 22 FPS」，而我們聲稱的是 10。
+            stats.append(self._t("fps2", i=self.input_fps, p=self._fps)
+                         if self.input_fps else f"{self._fps:.0f} FPS")
         if self._infer_ms is not None:
             stats.append(self._t("infer", v=self._infer_ms))
         if self._cpu is not None:

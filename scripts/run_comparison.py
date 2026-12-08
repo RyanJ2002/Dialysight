@@ -100,7 +100,34 @@ def main() -> None:
                     enable_sink=False, fps_hint=fps)
     comparison = ComparisonRenderer(renderer_for(baseline_cfg),
                                     renderer_for(ours_cfg))
-    print(f"Output {comparison.width}x{comparison.height} @ {fps:.2f} fps",
+
+    # ★ 輸出影片的幀率要用**有效**幀率，不是原片幀率。
+    #
+    #   節流到 10 FPS 之後，300.6 秒的素材只產出 3007 格。用原片的 30 fps
+    #   寫出去 → 一支 100.2 秒的三倍速影片，而且畫面上的治療時間對不回
+    #   影片時間軸。run_demo.py 踩過同一個，已修。
+    #
+    #   來源的優先順序刻意是這樣：
+    #     1. dump 自己記的 fps —— dump_keypoints 寫的是**有效**幀率
+    #        （它也踩過同一個坑，78 秒的片曾被算成 26 秒），所以這是
+    #        最可信的一手資料
+    #     2. ours_config 的 inference.target_fps
+    #     3. 原片幀率（沒有節流時這就是對的）
+    out_fps = fps
+    if args.keypoints:
+        try:
+            d = json.loads(Path(args.keypoints).read_text(encoding="utf-8"))
+            out_fps = float(d.get("fps") or 0) or fps
+        except Exception:
+            pass
+    else:
+        out_fps = float(
+            (ours_cfg.get("inference") or {}).get("target_fps") or 0) or fps
+    if abs(out_fps - fps) > 0.01:
+        print(f"Writing at the effective {out_fps:g} fps "
+              f"(source {fps:g}) so the file length matches the footage",
+              flush=True)
+    print(f"Output {comparison.width}x{comparison.height} @ {out_fps:.2f} fps",
           flush=True)
     preview = (PreviewWindow("DialySight comparison",
                              comparison.width, comparison.height)
@@ -110,7 +137,7 @@ def main() -> None:
         out = Path(args.out)
         out.parent.mkdir(parents=True, exist_ok=True)
         writer = cv2.VideoWriter(str(out), cv2.VideoWriter_fourcc(*"mp4v"),
-                                 fps, (comparison.width, comparison.height))
+                                 out_fps, (comparison.width, comparison.height))
         if not writer.isOpened():
             baseline.close()
             ours.close()
