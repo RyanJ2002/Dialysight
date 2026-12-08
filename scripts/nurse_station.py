@@ -69,6 +69,15 @@ except Exception:
 
 PAGE = ROOT / "src" / "station" / "dashboard.html"
 
+def _page_bytes() -> bytes:
+    # 環境變數 DIALYSIGHT_LANG=en 時，網頁預設顯示英文（瀏覽器上的切換鈕仍然可以改）
+    import os
+    html = PAGE.read_text(encoding="utf-8")
+    if os.environ.get("DIALYSIGHT_LANG", "").lower() == "en":
+        html = html.replace("<html ", '<html data-default-lang="en" ', 1)
+    return html.encode("utf-8")
+
+
 OFFLINE_AFTER_S = 20.0      # 多久沒心跳就當作離線
 ESCALATE_AFTER_S = 60.0     # 告警多久沒人確認就升級提醒
 SPARK_LEN = 180             # 趨勢圖：180 筆心跳 ≈ 15 分鐘
@@ -695,7 +704,7 @@ class Handler(BaseHTTPRequestHandler):
         s = self.store
         if path in ("/", "/records"):
             if PAGE.exists():
-                self._send(200, PAGE.read_bytes(), "text/html; charset=utf-8")
+                self._send(200, _page_bytes(), "text/html; charset=utf-8")
             else:
                 self._send(404, b"dashboard.html not found", "text/plain")
         elif path == "/api/state":

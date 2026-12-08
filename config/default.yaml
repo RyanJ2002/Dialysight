@@ -202,6 +202,7 @@ sink:
   status_interval_s: 5.0                  # 心跳間隔
 
 visualize:
+  language: en
   width: 1280
   height: 720
   video_w: 720

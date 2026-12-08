@@ -809,5 +809,248 @@ route();
 refresh();
 setInterval(refresh, 2000);
 </script>
+<script>
+// ===================================================================
+// English display mode（護理站英文介面）
+// ===================================================================
+// 開法：右上角的 English／中文 切換鈕；或網址加 ?lang=en（?lang=zh 改回中文）；
+// 或啟動護理站前設環境變數 DIALYSIGHT_LANG=en，讓英文變成預設（截圖腳本用這個）。
+// 只翻譯「畫面上顯示的文字」，後端資料與事件紀錄維持原樣。
+// 數字一個都不增減，所以「事實核對」照樣用同一組數字比對。
+// 已知限制：英文模式下簽核，寫入紀錄的摘要是英文；後端的中文主張比對（告警 N 次等）不會套用到英文句子，
+// 但逐一數字核對仍然有效。
+(function(){
+  // 優先順序：網址 ?lang= ＞ 這台瀏覽器記住的選擇 ＞ 伺服器預設（環境變數 DIALYSIGHT_LANG=en）
+  const q = new URLSearchParams(location.search).get("lang");
+  let saved = null; try { saved = localStorage.getItem("ds_lang"); } catch {}
+  if (q === "en" || q === "zh") { saved = q; try { localStorage.setItem("ds_lang", q); } catch {} }
+  const on = saved ? saved === "en" : document.documentElement.dataset.defaultLang === "en";
+
+  // 右上角的語言切換鈕（中英都會出現）
+  const top = document.querySelector("header.top"), clock = document.getElementById("clock");
+  if (top && clock) {
+    const b = document.createElement("button");
+    b.className = "btn sm"; b.id = "lang-btn"; b.setAttribute("data-no-i18n", "1");
+    b.textContent = on ? "中文" : "English";
+    b.onclick = () => { try { localStorage.setItem("ds_lang", on ? "zh" : "en"); } catch {}
+      const u = new URL(location.href); u.searchParams.delete("lang"); location.replace(u.toString()); setTimeout(() => location.reload(), 50); };
+    top.insertBefore(b, clock);
+  }
+  if (!on) return;
+  document.documentElement.lang = "en";
+
+  // ---------- 整句對照（完整字串）----------
+  const EXACT = {
+    "護理站": "Nurse station", "監測中": "Monitoring", "主選單": "Main menu",
+    "床位總覽": "Ward overview", "事件與告警": "Events & alerts", "紀錄整理": "Session records", "報表與裝置": "Reports & devices",
+    "哪一床要處理？紅色卡片按「確認處理」；要到床邊處理按「照護中」暫停通知。": "Red card: press “Acknowledge”. Going to the bed: press “At bedside” to pause alerts.",
+    "這一班發生的所有事件。觀察只記錄、不通知；告警需要確認。": "Every event this shift. Watching is logged only; alerts need an ack.",
+    "治療結束後自動起草摘要，護理師補充、核對後簽核才寫入。": "Drafted when treatment ends; written only after the nurse adds notes, checks and signs.",
+    "本班統計、各床連線狀態，以及院內網路上實際傳輸的內容。": "Shift stats, bed connections, and exactly what crosses the network.",
+    "新告警時播放提示音（瀏覽器規定要先按一次才能出聲）": "Play a chime on new alerts (the browser needs one click before it can play sound)",
+    "提示音：關": "Sound: off", "提示音：開": "Sound: on",
+    "點一下換護理師（確認告警與簽核時會記下這個名字）": "Click to change nurse (this name is recorded when acknowledging and signing)",
+    "點這裡換人": "Click to switch", "示範資料": "Demo data",
+    "院內網路上只有床邊送來的文字": "Only text from the bedside crosses the hospital network",
+    "院內網路 0 路影像": "0 video streams on the network", "連線中斷": "Connection lost",
+    "床位": "Bed", "點選床位查看詳情": "Select a bed for details", "選一床查看詳情": "Select a bed for details",
+    "穩定": "Stable", "觀察中（只記錄）": "Watching (logged only)", "告警（需處理）": "Alert (needs action)",
+    "無法判定（看不到）": "No reading (not visible)", "照護中（暫停通知）": "At bedside (alerts paused)",
+    "本班事件": "This shift", "全部事件 →": "All events →", "這一班還沒有事件": "No events this shift yet",
+    "觀察只記錄、不通知；告警需要確認": "Watching is logged only; alerts need acknowledgement",
+    "時間": "Time", "類型": "Type", "內容": "Details", "通道": "Channel", "持續": "Duration", "處理": "Action",
+    "待審閱": "To review", "已簽核": "Signed", "各床狀態": "Bed status", "連線": "Connection",
+    "治療時間": "Treatment time", "告警": "Alert", "觀察": "Watch", "無法判定": "No reading", "有效監測": "Covered", "可見度": "Visibility",
+    "院內網路上傳了什麼": "What crosses the hospital network", "AI 草稿（Hailo LLM）": "AI draft (Hailo LLM)",
+    "告警 · 需處理": "ATTENTION NEEDED", "告警 · 已確認": "Alert · acknowledged", "觀察中": "Watching",
+    "照護中": "At bedside", "建立基準": "Baseline", "離線": "Offline", "治療結束": "Treatment ended", "已結束": "Ended",
+    "突然移動 · 快通道": "Sudden movement · fast channel", "突然移動（快通道）": "Sudden movement (fast channel)",
+    "手臂偏離基準，越過門檻": "Arm moved from baseline past the threshold",
+    "已確認，床邊仍在告警中": "Acknowledged; bedside still alerting",
+    "偏離接近門檻，只記錄、尚未通知": "Near threshold — logged, not yet notified",
+    "看不到穿刺側手臂": "Access-side arm not visible", "照護中，暫停通知": "At bedside — alerts paused",
+    "學習這位病人的靜止姿態": "Learning this patient’s resting posture", "建立個人基準中": "Learning personal baseline",
+    "約 30 秒，完成後自動開始監測": "About 30 s; monitoring starts automatically",
+    "床邊主機沒有回應": "Bedside unit not responding", "這床目前沒有在監測，請確認床邊主機": "This bed is not being monitored — check the bedside unit",
+    "⚠ 結束時仍在告警中": "⚠ Still alerting at end", "草稿已送到紀錄整理": "Draft sent to Session records", "治療已結束": "Treatment has ended",
+    "結束時仍在告警中，請到紀錄整理確認": "Still alerting at end — review in Session records",
+    "請到「紀錄整理」審閱並簽核": "Review and sign in “Session records”",
+    "姿態穩定": "Posture stable", "照護中 · 暫停通知 10 分鐘": "At bedside · pause alerts 10 min",
+    "到床邊處理時暫停通知 10 分鐘": "Pause alerts for 10 min while at the bedside",
+    "最近 15 分鐘": "Last 15 min", "虛線 = 告警門檻": "Dashed = alert threshold", "本次治療": "This session",
+    "這床的事件": "Events for this bed", "本次治療目前沒有事件": "No events this session yet",
+    "未確認告警": "Unacknowledged", "本班告警": "Alerts this shift", "平均回應時間": "Avg. response time",
+    "從告警到護理師確認": "From alert to acknowledgement", "觀察後未升級": "Watched, not escalated",
+    "只記錄，沒有打擾護理師": "Logged only — no interruption", "全部": "All", "確認": "Ack", "沒有這一類事件": "No events of this type",
+    "快通道": "Fast", "慢通道": "Slow", "僅記錄": "Logged only", "進行中": "Ongoing", "已恢復": "Recovered", "未確認": "Unacknowledged",
+    "照護中，未通知": "At bedside, not notified",
+    "沒有待審閱的草稿": "No drafts to review", "還沒有簽核的紀錄": "No signed records yet",
+    "範本草稿": "Template draft", "✦ AI 草稿": "✦ AI draft", "AI 起草中…": "AI drafting…", "↻ 重新產生": "↻ Regenerate",
+    "依目前的事件紀錄重新產生": "Regenerate from the current event log",
+    "對應護理站收到的事件編號": "Matches an event ID received by the station", "由床邊心跳推得": "Derived from bedside heartbeats",
+    "心跳": "heartbeat", "這次治療沒有需要列出的事件": "No events to list for this session",
+    "與先前治療比較 · 告警次數": "Compared with earlier sessions · alerts",
+    "護理師補充（處置、病人主訴 —— 攝影機看不到的部分）": "Nurse notes (care given, patient complaints — what the camera can’t see)",
+    "例：重新固定右手針具與膠帶；病人表示右手發麻": "e.g. Re-secured right-arm needle and tape; patient reports right-hand numbness",
+    "方法": "Method", "範本填空（程式產生）": "Template fill-in (generated by code)", "輸入": "Input", "保護": "Check",
+    "每個數字都對得回事件紀錄": "Every number traces back to the event log", "模型": "Model", "位置": "Runs on",
+    "hailo-ollama · Hailo-10H，不連外網": "hailo-ollama · Hailo-10H, no internet", "數字對不上就整份退回範本": "Any mismatched number → falls back to template",
+    "想讓 AI 改寫得更通順：護理站啟動時加": "To let AI smooth the wording, start the station with",
+    "（見 docs/USAGE.md）": "(see docs/USAGE.md)",
+    "簽核前檢查": "Before signing", "事實核對": "Fact check", "自動檢查草稿裡每個數字": "Checks every number in the draft",
+    "事實核對通過": "Fact check passed", "事實核對：有數字對不上": "Fact check: numbers don’t match",
+    "每個時間、數字都對得回事件紀錄": "Every time and number matches the event log",
+    "已補充處置與主訴": "Care notes added", "沒有要補充也請勾選": "Tick even if there is nothing to add",
+    "簽核並寫入護理紀錄": "Sign and write to nursing record", "寫入後不能再修改": "Cannot be edited after writing",
+    "簽核並寫入": "Sign and write", "編輯草稿": "Edit draft", "完成編輯": "Done editing", "先完成第 2 項": "Complete step 2 first",
+    "這份草稿怎麼來的": "How this draft was made",
+    "示範模式：簽核會寫入 results/nursing_records_demo.jsonl": "Demo mode: signing writes to results/nursing_records_demo.jsonl",
+    "告警負擔": "Alert burden", "次 / 床·時": "/ bed-hour", "有效監測時間": "Monitoring coverage",
+    "其餘為看不到或照護暫停": "Remainder: not visible or paused for care",
+    "累計傳輸": "Total sent", "平均每筆": "Avg. per message", "目前流量": "Current rate", "對照：單路 1080p 影像": "For comparison: one 1080p video",
+    "路影像。只有事件文字與每 5 秒一次的心跳。": "video streams. Only event text and a heartbeat every 5 s.",
+    "未啟用。紀錄草稿目前用範本填空，功能完整。": "Not enabled. Drafts use the template, fully functional.",
+    "要接 UGen300 上的 LLM：先啟動 hailo-ollama，再用": "To use the LLM on the UGen300, start hailo-ollama, then run",
+    "啟動護理站。步驟見 docs/USAGE.md。": "to start the station. See docs/USAGE.md.",
+    "採用 AI 草稿": "AI drafts used", "退回範本": "Fell back to template", "退回原因會顯示在紀錄整理頁右側。": "Fallback reasons appear on the right of Session records.",
+    "還沒有床邊主機連進來": "No bedside units connected yet", "本次治療未告警。": "No alerts this session.",
+    "沒有同床位的先前紀錄可比較。": "No earlier records for this bed to compare.", "未告警": "No alerts",
+    "本次": "This", "已依事件紀錄重新產生": "Regenerated from the event log", "AI 重新起草中…": "AI redrafting…",
+    "這床沒有待確認的告警": "This bed has no alert to acknowledge", "沒有這床": "No such bed",
+    "簽核失敗": "Signing failed", "這個床次已經簽核過了": "This session is already signed", "找不到這個床次": "Session not found", "AI 還在起草中": "AI is still drafting",
+    "目前值班的護理師（確認告警、簽核時會記下這個名字）": "Nurse on duty (recorded when acknowledging and signing)",
+  };
+
+  // ---------- 片段規則（依序套用，可以出現在句子中間）----------
+  const N = "(\\d+(?:\\.\\d+)?)", T = "(\\d{1,2}:\\d{2}(?::\\d{2})?)";
+  const R = (s, f) => [new RegExp(s, "g"), f];
+  const RULES = [
+    // 事件小列表的類型前綴
+    R("^告警 · ", "Alert · "), R("^觀察 · ", "Watch · "), R("^無法判定 · ", "No reading · "), R("^照護中 · ", "At bedside · "),
+    // 紀錄草稿的摘要句（records.py）
+    R(`告警 ${N} 次（([^）]*)）`, (_, n, k) => `${n} alert${n === "1" ? "" : "s"} (${k})`),
+    R(`漸進 ${N}`, "$1 gradual"), R(`突發 ${N}`, "$1 sudden"),
+    R(`，([^，；]+?) 於 ${N} 秒內確認`, (_, who, n) => `, acknowledged by ${who} within ${n} s`),
+    R(`；([^，；]+?) 於 ${N} 秒內確認`, (_, who, n) => `; acknowledged by ${who} within ${n} s`),
+    R(`，皆已確認（最慢 ${N} 秒）`, ", all acknowledged (slowest $1 s)"),
+    R(`，其中 ${N} 次已確認`, ", $1 acknowledged"),
+    R("，護理站未留下確認紀錄", ", no acknowledgement recorded at the station"),
+    R(`觀察 ${N} 次皆未升級為告警`, "$1 watches, none escalated to an alert"),
+    R(`觀察 ${N} 次，未升級為告警`, "$1 watch, not escalated to an alert"),
+    R("偏離量逐次增加（([^）]*)）", "deviation rising each time ($1)"),
+    R(`約 ${N} 分鐘無法判定（看不到穿刺側手臂）`, "about $1 min with no reading (access-side arm not visible)"),
+    R("治療結束時仍在告警中", "still alerting when treatment ended"),
+    R("本次治療未告警", "no alerts this session"),
+    R(`本次告警 ${N} 次；前 ${N} 次共 ${N} 次。`, (_, a, b, c) => `This session: ${a} alert${a === "1" ? "" : "s"}; previous ${b} session${b === "1" ? "" : "s"}: ${c} in total.`),
+    R(`與前 ${N} 次治療比較`, "Compared with the previous $1 sessions"),
+    R(`重點事件 · ${N} 筆`, "Key events · $1"),
+    R(`${N} 筆事件文字，沒有影像`, "$1 event texts, no video"),
+    // 事件文字（nurse_station.py / records.py）
+    R(`突然移動，幅度 ${N}`, "Sudden movement, magnitude $1"), R("^突然移動$", "Sudden movement"),
+    R(`手臂偏離基準 ${N}，持續 ${N} 秒`, "Arm off baseline $1, for $2 s"),
+    R(`手臂偏離基準 ${N}`, "Arm off baseline $1"), R("手臂偏離基準", "Arm off baseline"),
+    R("，治療結束時仍持續", ", still ongoing when treatment ended"), R("；照護中，未通知", "; at bedside, not notified"),
+    R(`偏離 ${N}，約 ${N} 秒後自行回復`, "Deviation $1, recovered on its own after ~$2 s"),
+    R(`約 ${N} 秒後自行回復`, "recovered on its own after ~$1 s"),
+    R(`偏離 ${N}，觀察中`, "Deviation $1, watching"),
+    R("看不到穿刺側手臂，建議目視確認", "Access-side arm not visible — check visually"),
+    R("看不到穿刺側手臂，已恢復", "Access-side arm not visible — recovered"),
+    R(`看不到穿刺側手臂約 ${N} 分鐘`, "Access-side arm not visible for ~$1 min"),
+    R(`看不到穿刺側手臂 · `, "Arm not visible · "),
+    R("(.+?) 在床邊，暫停通知", "$1 at bedside, alerts paused"),
+    R(`(.+?) 已確認 · ${N} 秒`, "Ack’d by $1 · $2 s"),
+    R(`進行中 · 剩 ${T}`, "Ongoing · $1 left"),
+    // 床卡與詳情（dashboard.html）
+    R(`${T} 未確認`, "$1 unack’d"), R(`${T} 上機`, "On at $1"),
+    R(`治療 ${T}`, "Treatment $1"), R(`心跳 ${N} 秒前`, "heartbeat $1 s ago"),
+    R(`手臂偏離 ${N} · 觀察 ${T}`, "Arm deviation $1 · watching $2"),
+    R(`手臂偏離 ${N} · `, "Arm deviation $1 · "),
+    R(`手臂偏離 · 門檻 ${N}`, "arm deviation · threshold $1"),
+    R(`共 ${N} 筆 · `, "$1 events · "), R(`峰值 ${N}`, "peak $1"),
+    R(" · 床邊已自行解除", " · cleared at bedside"), R(`已持續 ${T}`, "ongoing $1"),
+    R(`越過門檻 ${N} 並持續 5 秒才會通知`, "Notifies only after staying above $1 for 5 s"),
+    R(`可見度 ${N} · 不是「正常」，是「看不到」· 建議目視確認`, "Visibility $1 · not “normal”, just not visible · check visually"),
+    R(`偏離基準 ${N}，距門檻還有 ${N}`, "Deviation $1, $2 below threshold"),
+    R(`偏離 ${N}`, "deviation $1"),
+    R(`最後回報 ${T} 前`, "Last report $1 ago"), R(`剩 ${T}`, "$1 left"),
+    R(`(.+?) 在床邊 · `, "$1 at bedside · "),
+    R(`(.+?) 啟動 · ${T} 後自動恢復 · 床邊仍持續記錄`, "Started by $1 · resumes in $2 · bedside keeps recording"),
+    R(`剩 ${T} 自動恢復通知`, "Alerts resume automatically in $1"),
+    R("提前恢復", "Resume now"),
+    R(`確認處理 · ${T}`, "Acknowledge · $1"), R("^確認處理$", "Acknowledge"),
+    R(`超過 ${N} 秒未確認，提示音會每 20 秒重複`, "Unacknowledged for over $1 s — chime repeats every 20 s"),
+    R(`(.+?) 已確認 · 回應 ${N} 秒`, "Acknowledged by $1 · responded in $2 s"),
+    R(`${T} → 現在`, "$1 → now"), R(`門檻 ${N}`, "threshold $1"),
+    R(`監測中 `, "Monitoring "), R(`^/ ${N} 床$`, "/ $1 beds"), R("^需處理 ?$", "Needs action "), R("^需處理$", "Needs action"),
+    R(`^\\+ 快 ${N}$`, "+ $1 fast"),
+    // 事件頁與報表
+    R(`超過 ${N} 秒會升級提醒`, "Escalates after $1 s"),
+    R(`慢通道 ${N} · 快通道 ${N}`, "Slow $1 · Fast $2"),
+    R(`累積滿 1 床·時才計算（目前 ${N}）`, "Shown after 1 bed-hour (now $1)"),
+    R(`共 ${N} 次告警 · ${N} 床·時`, "$1 alerts · $2 bed-hours"),
+    R(`${N} 次告警已確認`, "$1 alerts acknowledged"),
+    R(`統計區間：護理站啟動後 ${N} 分鐘`, "Window: $1 min since station start"),
+    R(`在線 · ${N} 秒前`, "Online · $1 s ago"), R(`離線 · ${T} 前`, "Offline · $1 ago"),
+    R(`最近一筆心跳原文（${N} bytes）：`, "Latest heartbeat, raw ($1 bytes):"),
+    R(`^${N} 分$`, "$1 min"),
+    // 紀錄清單與表頭
+    R(`^${N} 份$`, "$1"), R(`(\\d{1,2}/\\d{1,2}) ${T} 結束`, "ended $1 $2"),
+    R(`治療 ${N} 小時 ${N} 分`, "Treatment $1 h $2 min"), R(`治療 ${N} 分鐘`, "Treatment $1 min"), R(`治療 ${N} 秒`, "Treatment $1 s"),
+    R(`遮蔽 ${N} 分`, "occluded $1 min"), R(`照護暫停 ${N}`, "care pauses $1"),
+    R(`^告警 ${N} · `, "Alerts $1 · "), R(`^告警 ${N}$`, "Alerts $1"), R(`觀察 ${N}`, "watch $1"),
+    R("^未告警 · ", "No alerts · "),
+    R(`事件紀錄裡找不到：`, "Not in the event log: "),
+    R(`已簽核 · `, "Signed · "),
+    // 吐司訊息與對話框
+    R(`(Bed \\d+) 已確認（${N} 秒）`, "$1 acknowledged ($2 s)"),
+    R(`(Bed \\d+) 照護中：暫停通知 10 分鐘，床邊仍持續記錄`, "$1 at bedside: alerts paused 10 min, bedside keeps recording"),
+    R(`(Bed \\d+) 已恢復通知`, "$1 alerts resumed"),
+    R(`已簽核並寫入護理紀錄（(.+?)）`, "Signed and written to the nursing record ($1)"),
+    R(`草稿裡有 ${N} 個數字對不上事件紀錄（(.*?)）。\\n仍要簽核嗎？核對結果會一起寫進紀錄。`,
+      "$1 number(s) in the draft don’t match the event log ($2).\nSign anyway? The check result will be written with the record."),
+    R(`\\((\\d+)\\) 待處理告警 · `, "($1) pending alerts · "), R("DialySight 護理站", "DialySight nurse station"),
+    // 通用尾巴
+    R(" · 告警次數", " · alerts"), R(`^${T} 告警$`, "$1 Alert"), R(`^${T} 觀察$`, "$1 Watch"), R(`^${T} 無法判定$`, "$1 No reading"), R(`^${T} 照護中$`, "$1 At bedside"),
+    R(`^${N} 秒$`, "$1 s"), R(`^${N} 分鐘$`, "$1 min"), R(`^< 1 秒$`, "< 1 s"),
+    R("護理師 ([A-Z])", "Nurse $1"), R("護理師", "Nurse"),
+    R("、", ", "), R("；", "; "), R("，", ", "), R("（", " ("), R("）", ")"), R("。", "."),
+  ];
+
+  const CJK = /[　-〿一-鿿＀-￯]/;
+  function tr(s){
+    if (!s || !CJK.test(s)) return s;
+    const m = s.match(/^(\s*)([\s\S]*?)(\s*)$/), core = m[2];
+    if (EXACT[core] != null) return m[1] + EXACT[core] + m[3];
+    let out = core;
+    for (const [re, f] of RULES) out = out.replace(re, f);
+    out = out.replace(/ {2,}/g, " ").replace(/\( /g, "(").replace(/ \)/g, ")").trim();
+    return m[1] + out + m[3];
+  }
+  window.dsTr = tr;
+
+  const ATTRS = ["title", "placeholder", "aria-label"];
+  function walk(root){
+    if (root.nodeType === 3) { const v = tr(root.nodeValue); if (v !== root.nodeValue) root.nodeValue = v; return; }
+    if (root.nodeType !== 1 || root.tagName === "SCRIPT" || root.tagName === "STYLE" || root.hasAttribute("data-no-i18n")) return;
+    for (const a of ATTRS) if (root.hasAttribute(a)) { const o = root.getAttribute(a), v = tr(o); if (v !== o) root.setAttribute(a, v); }
+    for (const c of root.childNodes) walk(c);
+  }
+  walk(document.body);
+  document.title = tr(document.title);
+  new MutationObserver(ms => {
+    for (const m of ms) {
+      if (m.type === "characterData") walk(m.target);
+      else if (m.type === "attributes") walk(m.target);
+      else m.addedNodes.forEach(walk);
+    }
+  }).observe(document.body, {subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ATTRS});
+  const t = document.querySelector("title");
+  if (t) new MutationObserver(() => { const v = tr(document.title); if (v !== document.title) document.title = v; }).observe(t, {childList: true, characterData: true, subtree: true});
+  // 對話框
+  const _c = window.confirm.bind(window), _p = window.prompt.bind(window);
+  window.confirm = msg => _c(tr(String(msg)));
+  window.prompt = (msg, d) => _p(tr(String(msg)), d);
+})();
+</script>
 </body>
 </html>

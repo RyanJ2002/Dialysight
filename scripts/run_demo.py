@@ -126,7 +126,21 @@ def main() -> None:
     )
 
     import cv2
-    writer = make_writer(args.out, fps, layout) if args.out else None
+    # ★ 輸出影片的幀率要用**節流後的有效幀率**，不是原片的幀率。
+    #
+    #   管線節流到 inference.target_fps 之後，300.6 秒的素材只會產出
+    #   3007 格。用原片的 30 fps 寫出去，那 3007 格變成一支 100.2 秒的
+    #   影片 —— **播放速度三倍快，而且畫面上的時間軸對不回原片**。
+    #   不會報錯，只是看起來怪，而從這支檔案抽「第 280 秒」會直接失敗。
+    #
+    #   這和 dump_keypoints 踩過的是同一類錯（節流後的 dump 仍寫原生
+    #   fps，78 秒的片在報表上變成 26 秒）。節流之後，任何「每秒幾格」
+    #   的欄位都要重新問一次它指的是哪一種秒。
+    out_fps = float((cfg.get("inference") or {}).get("target_fps") or 0) or fps
+    if args.out and abs(out_fps - fps) > 0.01:
+        print(f"[run_demo] 輸出幀率用節流後的 {out_fps:g} fps"
+              f"（原片 {fps:g}）—— 這樣影片長度才等於素材長度", flush=True)
+    writer = make_writer(args.out, out_fps, layout) if args.out else None
     preview = (PreviewWindow("DialySight", layout.width, layout.height)
                if args.show else None)
     color_cfg = pipe.color_cfg if pipe.color_enabled else None
