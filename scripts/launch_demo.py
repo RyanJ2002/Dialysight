@@ -141,7 +141,8 @@ def main() -> None:
         raise SystemExit(2)
     print(f"  ✓ 護理站已啟動 http://localhost:{args.port}")
     if not args.no_browser:
-        webbrowser.open(f"http://localhost:{args.port}")
+        # 每次開場都從英文＋亮色開始（這台瀏覽器上次記住的選擇不算）；之後用右上角按鈕切換
+        webbrowser.open(f"http://localhost:{args.port}/?lang=en&theme=day")
 
     bedside = [py, "scripts/demo_multibed.py", "--backend", backend, "--beds", args.beds,
                "--speed", str(args.speed), "--config", args.config]

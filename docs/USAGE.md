@@ -174,11 +174,11 @@ system 角色這版介面收不收、床邊行程結束後多久放掉卡，都�
 ## 4b. 多床 demo（一次讀多支影片當成不同床位）
 
 ```
-demo.bat            用 UGen300：4 床共用一張卡，其中 2 床開即時視窗，護理站開本地 LLM
+demo.bat            用 UGen300：4 床共用一張卡，4 床畫面拼在同一個視窗（2×2），護理站開本地 LLM
 demo_nocard.bat     不用卡的備援：重播 results/clips 的關鍵點，LLM 用假模型
 ```
 
-預設床位：Bed01 = clip1_drift（視窗）、Bed02 = clip2_blanket（視窗）、Bed03 = clip5_quiet、Bed04 = clip4_lowlight。
+預設床位：Bed01 = clip1_drift、Bed02 = clip2_blanket、Bed03 = clip5_quiet、Bed04 = clip4_lowlight，四床都顯示。超過兩床時畫面拼成一個可縮放的視窗；要一床一個視窗加 `--layout windows`，不想顯示的床把 `:show` 拿掉。
 要換就加參數，例如：
 
 ```bash
@@ -193,6 +193,7 @@ python scripts/launch_demo.py --llm off          # 不開本地 LLM
   不能開好幾個 `run_demo.py`（第二個會拿到錯誤 74）。
 - 影片照自己的時間播；各自播完就送出治療結束。全部結束後床邊行程退出、卡釋放，護理站才會用 LLM。
 - 視窗裡按 **Q** 全部結束、**L** 切換中英文、**N** 切換色票。
+- 床邊畫面與護理站預設都是英文＋亮色。護理站右上角有語言與亮度按鈕；`launch_demo.py` 每次開瀏覽器都從英文＋亮色開始。
 
 ---
 

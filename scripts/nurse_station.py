@@ -77,12 +77,12 @@ PAGE = ROOT / "src" / "station" / "dashboard.html"
 
 def _page_bytes() -> bytes:
     # 兩個環境變數都只是「預設值」，瀏覽器上的切換鈕一樣可以改：
-    #   DIALYSIGHT_LANG=en              預設顯示英文
+    #   DIALYSIGHT_LANG=zh              預設顯示中文（不設就是英文）
     #   DIALYSIGHT_THEME=dim|night      預設用調暗／夜視色票
     # 截圖與錄影腳本靠這兩個決定要產出哪一種畫面。
     import os
     html = PAGE.read_text(encoding="utf-8")
-    if os.environ.get("DIALYSIGHT_LANG", "").lower() == "en":
+    if os.environ.get("DIALYSIGHT_LANG", "").lower() != "zh":
         html = html.replace("<html ", '<html data-default-lang="en" ', 1)
     theme = os.environ.get("DIALYSIGHT_THEME", "").lower()
     if theme in ("dim", "night"):

@@ -1,5 +1,5 @@
 # 終端機用的短指令：python demo.py [single] [nocard] [fast]
-#   python demo.py                四床同時跑（用卡），兩床開即時視窗
+#   python demo.py                四床同時跑（用卡），四床畫面拼在一個視窗
 #   python demo.py nocard         四床，不用卡（重播關鍵點，LLM 用假模型）
 #   python demo.py single         單床 demo.mp4（用卡）
 #   python demo.py single nocard  單床，不用卡

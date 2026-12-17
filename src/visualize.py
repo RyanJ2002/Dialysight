@@ -687,8 +687,8 @@ class LayoutConfig:
     show_color_panel: bool = False
     show_roi_overlay: bool = False
     debug: bool = False
-    language: str = "zh"               # zh | en，執行中按 L 切換
-    theme: str = DEFAULT_THEME         # light | day | dim | night，按 N 循環
+    language: str = "en"               # zh | en，執行中按 L 切換。預設英文
+    theme: str = "light"               # light | day | dim | night，按 N 循環。預設白底
     # 以下由 layout_from_config() 從 config 其他區塊帶入
     wrist_side: str = "right"
     roi: Optional[Sequence[float]] = None        # (x_min, y_min, x_max, y_max)，0–1

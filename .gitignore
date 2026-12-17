@@ -91,4 +91,7 @@ models/
 hailort.log
 results/events_*.jsonl 
 
+# 錄好的 demo 影片與截圖素材，不進 git
 video/
+
+docs/demofile/

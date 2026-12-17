@@ -40,7 +40,22 @@ except Exception:
     pass
 
 DEFAULT_BEDS = ("Bed01=clip1_drift:show,Bed02=clip2_blanket:show,"
-                "Bed03=clip5_quiet,Bed04=clip4_lowlight")
+                "Bed03=clip5_quiet:show,Bed04=clip4_lowlight:show")
+
+
+def grid_canvas(frames: list, cell_w: int, cell_h: int, cols: int = 2):
+    # 把幾床的畫面拼成一張（每列 cols 格）。還沒有畫面的床留黑。
+    import cv2
+    import numpy as np
+    rows = (len(frames) + cols - 1) // cols
+    out = np.zeros((rows * cell_h, cols * cell_w, 3), dtype=np.uint8)
+    for i, f in enumerate(frames):
+        if f is None:
+            continue
+        r, c = divmod(i, cols)
+        out[r * cell_h:(r + 1) * cell_h, c * cell_w:(c + 1) * cell_w] = cv2.resize(
+            f, (cell_w, cell_h), interpolation=cv2.INTER_AREA)
+    return out
 
 
 def parse_beds(spec: str) -> list[dict]:
@@ -208,7 +223,11 @@ def main() -> None:
     ap.add_argument("--speed", type=float, default=1.0,
                     help="播放速度。1 = 照影片的實際時間；0 = 不等，能跑多快跑多快")
     ap.add_argument("--theme", choices=["light", "day", "dim", "night"], default=None)
-    ap.add_argument("--win", default="800x450", help="每個即時視窗的大小")
+    ap.add_argument("--win", default=None,
+                    help="每一床畫面的大小。預設：分開視窗 800x450，拼成一個視窗時每格 640x360")
+    ap.add_argument("--layout", choices=["auto", "grid", "windows"], default="auto",
+                    help="grid = 全部拼在一個視窗（每列兩床）；windows = 一床一個視窗；"
+                         "auto = 超過兩床就用 grid")
     ap.add_argument("--no-window", action="store_true", help="不開任何視窗（只送護理站）")
     ap.add_argument("--no-require-station", action="store_true",
                     help="護理站沒開也照跑（預設會拒絕啟動）")
@@ -265,17 +284,28 @@ def main() -> None:
 
     shown = [b for b in beds if b.spec["show"]]
     windows = {}
+    grid = None
+    use_grid = args.layout == "grid" or (args.layout == "auto" and len(shown) > 2)
     if shown:
         import cv2
         from src.visualize import PreviewWindow
-        w, h = (int(x) for x in args.win.lower().split("x"))
-        for i, b in enumerate(shown):
-            name = f"DialySight {bed_label(b.spec['bed'])}"
-            windows[b.spec["bed"]] = PreviewWindow(name, w, h)
+        w, h = (int(x) for x in (args.win or ("640x360" if use_grid else "800x450")).lower().split("x"))
+        if use_grid:
+            cols = 1 if len(shown) == 1 else 2
+            rows = (len(shown) + cols - 1) // cols
+            grid = PreviewWindow("DialySight", w * cols, h * rows)   # 視窗可以用滑鼠拉大拉小
             try:
-                cv2.moveWindow(name, 10, 10 + i * (h + 45))    # 靠左由上往下排，右邊留給瀏覽器
+                cv2.moveWindow("DialySight", 10, 10)
             except Exception:
                 pass
+        else:
+            for i, b in enumerate(shown):
+                name = f"DialySight {bed_label(b.spec['bed'])}"
+                windows[b.spec["bed"]] = PreviewWindow(name, w, h)
+                try:
+                    cv2.moveWindow(name, 10, 10 + i * (h + 45))    # 靠左由上往下排，右邊留給瀏覽器
+                except Exception:
+                    pass
 
     for b in beds:
         b.start()
@@ -286,11 +316,17 @@ def main() -> None:
         while any(b.is_alive() for b in beds):
             if shown:
                 import cv2
+                frames = []
                 for b in shown:
                     with b.lock:
-                        canvas = b.canvas
-                    if canvas is not None:
-                        windows[b.spec["bed"]].show(canvas)
+                        frames.append(b.canvas)
+                if grid is not None:
+                    if any(f is not None for f in frames):
+                        grid.show(grid_canvas(frames, w, h, cols))
+                else:
+                    for b, canvas in zip(shown, frames):
+                        if canvas is not None:
+                            windows[b.spec["bed"]].show(canvas)
                 key = cv2.waitKey(30) & 0xFF
                 if key in (ord("q"), ord("Q")):
                     stop.set()
