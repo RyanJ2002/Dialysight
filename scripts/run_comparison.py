@@ -42,11 +42,13 @@ def probe_fps(video: str) -> float:
     return probe_video(video)[0]
 
 
-def renderer_for(cfg: dict) -> DemoRenderer:
+def renderer_for(cfg: dict, theme: str | None = None) -> DemoRenderer:
     layout = LayoutConfig(**{
         key: value for key, value in cfg.get("visualize", {}).items()
         if key in LayoutConfig.__dataclass_fields__
     })
+    if theme:
+        layout.theme = theme
     return DemoRenderer(
         layout=layout,
         thresholds={
@@ -64,6 +66,10 @@ def main() -> None:
     parser.add_argument("--ours-config", default="config/default.yaml")
     parser.add_argument("--out", help="Output MP4 path")
     parser.add_argument("--show", action="store_true")
+    parser.add_argument("--theme", choices=["light", "day", "dim", "night"],
+                        default=None,
+                        help="畫面色票，覆蓋 config 的 visualize.theme。"
+                             "light 是白底版，給投影片用。")
     parser.add_argument("--keypoints", help=(
         "Replay both pipelines from one keypoint dump "
         "(scripts/dump_keypoints.py). Strongly preferred: without it this "
@@ -98,8 +104,8 @@ def main() -> None:
                         enable_sink=False, fps_hint=fps)
     ours = Pipeline(ours_cfg, use_baseline_machine=False,
                     enable_sink=False, fps_hint=fps)
-    comparison = ComparisonRenderer(renderer_for(baseline_cfg),
-                                    renderer_for(ours_cfg))
+    comparison = ComparisonRenderer(renderer_for(baseline_cfg, args.theme),
+                                    renderer_for(ours_cfg, args.theme))
 
     # ★ 輸出影片的幀率要用**有效**幀率，不是原片幀率。
     #

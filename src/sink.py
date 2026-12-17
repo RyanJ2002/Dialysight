@@ -284,6 +284,30 @@ class HTTPSink(EventSink):
             "payload_bytes_total": self._bytes,
         }
 
+    def link(self) -> dict:
+        """給畫面看的連線狀態。唯讀，不影響送出。
+
+        ★ 這個方法存在的理由：護理站沒開的時候，床邊畫面一切正常、
+          結尾還印「✓ 事件輸出」，但 31 筆事件全卡在記憶體裡，
+          而且沒有任何東西大聲說（12/07 實測：sent 0 / failed 7 / pending 31）。
+          床邊的即時偵測沒壞，壞的是「告警送不到護理師」—— 那正是這個
+          系統存在的理由，所以要畫在畫面上。
+
+        state：
+          connecting —— 還沒嘗試過（啟動後第一個心跳之前）
+          ok         —— 最近一次送出成功
+          down       —— 最近一次送出失敗，事件在佇列裡等重試
+        """
+        if self._sent == 0 and self._failed == 0:
+            state = "connecting"
+        elif self._healthy:
+            state = "ok"
+        else:
+            state = "down"
+        return {"state": state, "url": self.url, "sent": self._sent,
+                "failed": self._failed, "pending": self._q.qsize(),
+                "dropped": self._dropped}
+
 
 class CompositeSink(EventSink):
     """同時寫多個目的地。任一失敗不影響其他。"""
@@ -304,6 +328,19 @@ class CompositeSink(EventSink):
 
     def stats(self) -> dict:
         return {"sinks": [s.stats() for s in self.sinks]}
+
+
+def station_link(sink: "EventSink | None") -> dict | None:
+    """找出送往護理站的那個 HTTPSink，回傳它的連線狀態。沒有就回 None。"""
+    if sink is None:
+        return None
+    if isinstance(sink, HTTPSink):
+        return sink.link()
+    for s in getattr(sink, "sinks", None) or []:
+        r = station_link(s)
+        if r is not None:
+            return r
+    return None
 
 
 # --------------------------------------------------------------------------
@@ -328,6 +365,7 @@ class BedStatus:
     uptime_s: float
     ts: str = field(default_factory=lambda:
                     datetime.now(timezone.utc).isoformat(timespec="seconds"))
+    cause: str = ""                  # 無法判定時的原因代碼（扁平字串，不是座標）
 
     def to_payload(self) -> dict:
         return {
@@ -340,6 +378,8 @@ class BedStatus:
             "value": round(self.primary_value, 4) if self.primary_value == self.primary_value else None,
             "events": self.events_total,
             "uptime": round(self.uptime_s, 1),
+            # 只在有原因時才送，平常的心跳一個位元組都不多
+            **({"cause": self.cause} if self.cause else {}),
         }
 
 

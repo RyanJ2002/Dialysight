@@ -104,13 +104,14 @@ python scripts/run_demo.py --video 0 --config config/webcam.yaml --show         
 1. 左下角點名字，換成你的名字（確認告警、簽核時會記下來）。
 2. 點左下角「提示音」打開聲音。瀏覽器規定網頁要先被點一下才能出聲。
 
-左側選單有四頁：
+左側選單有五頁：
 
 | 頁面 | 看什麼 | 你要做的事 |
 |---|---|---|
 | **床位總覽** | 每床一張卡片，顏色就是狀態；點卡片，右側看詳情（最近 15 分鐘趨勢、本次治療時間軸、這床的事件） | 紅色卡片按 **確認處理**；要到床邊處理按 **照護中**（暫停通知 10 分鐘），處理完可按 **提前恢復** |
 | **事件與告警** | 這一班所有事件：告警、觀察、無法判定、照護中，可以篩選 | 未確認的告警整列淡紅，可以直接按 **確認** |
-| **紀錄整理** | 治療結束的床次與自動產生的草稿 | 左邊選一床 → 看草稿 → 填「護理師補充」→ 勾第 2 項 → **簽核並寫入** |
+| **紀錄整理** | 治療結束的床次與自動產生的草稿 | 左邊選一床 → 看草稿 → 填「護理師補充」→（有開本地 LLM 時可按 **✦ AI 分欄**）→ 勾第 2 項 → **簽核並寫入** |
+| **交班摘要** | 依本班事件整理的交班單：待處理事項（未確認告警 → 離線 → 結束時仍在告警 → 目前無法判定 → 未簽核）排最前，再列各床 | 按 **複製** 貼到交班單；有接 LLM 且所有床都停止時，可以按 **AI 改寫** |
 | **報表與裝置** | 本班統計、各床連線狀態、院內網路上實際傳了什麼 | 只看，不用操作 |
 
 - 告警超過 60 秒沒人確認，卡片會閃，提示音每 20 秒再響一次。
@@ -121,54 +122,77 @@ python scripts/run_demo.py --video 0 --config config/webcam.yaml --show         
 
 ---
 
-## 4. 接 UGen300 上的 LLM（選用）
+## 4. UGen300 上的本地 LLM（選用）
 
-不接也能用：紀錄草稿預設是**範本填空**，功能完整。接上之後，LLM 只負責把範本的句子改寫得更通順。
+不開也能用：紀錄草稿與交班摘要預設是**範本填空**，功能完整。
 
-### 用的是什麼
+### 怎麼接
 
-Hailo 官方的 **hailo-ollama**（[hailo_model_zoo_genai](https://github.com/hailo-ai/hailo_model_zoo_genai)）：
-它在 Hailo-10H 上跑 LLM，對外提供跟 Ollama 相容的 HTTP API，預設 port 8000。
-你說的「有簡單 UI 的 app」應該是 **Open WebUI**：它是給人用的聊天介面，背後連的也是 hailo-ollama。
-護理站直接連 hailo-ollama 的 API，不經過 Open WebUI。兩個可以同時開著，Open WebUI 拿來自己試模型很方便。
+```bash
+python scripts/nurse_station.py --llm hailo      # 用 Hailo GenAI 的 Python 介面，直接在護理站行程裡載入模型
+python scripts/nurse_station.py --llm mock       # 假模型，沒有卡時排練畫面用
+python scripts/nurse_station.py --llm http://localhost:8000    # 另有 hailo-ollama 伺服器時
+```
 
-### 只有一張 UGen300 怎麼辦
+`--llm hailo` 不需要另外架伺服器，也不開任何 port。模型檔預設讀 UGen Utility 下載的
+`%USERPROFILE%\.cache\UGen-Utility\model\LLM\Qwen3-1.7B-Instruct.hef`，放在別處就加 `--llm-hef 路徑`。
+**UGen Utility 只用來下載模型，跑 DialySight 前要把它關掉**（它開著會占住整張卡，錯誤 74）。
 
-- **現在**：姿態偵測跑在 CPU（`config/default.yaml` 的 `inference.backend: ultralytics`），UGen300 整張空著，可以全部給 LLM 用。
-- **之後姿態偵測改用 Hailo 時**：LLM 只在治療結束、起草紀錄時跑一下，不需要一直佔用。
-  hailo-ollama 的文件寫到，其他程式可以用同一個 VDevice group id 跟它共用裝置
-  （環境變數 `HAILO_OLLAMA_VDEVICE_GROUP_ID`）。這一點我們還沒實機測過。
-- hailo-ollama 一次只處理一個請求、同時只能載入一個 LLM。護理站會自己排隊；
-  如果剛好有人在 Open WebUI 聊天，草稿可能逾時，這時會自動退回範本，不會卡住。
+### 它做兩件事
 
-### 步驟
+| | 做什麼 | 模型寫了什麼會進紀錄 |
+|---|---|---|
+| **補充文字分欄**（紀錄整理頁「✦ AI 分欄」） | 護理師照平常的方式打補充；程式用標點切段，模型替每一段選一個欄位（病人主訴／護理處置／處置後反應／其他） | **沒有。** 一段一個請求，模型只回一個代號，欄位裡的字全部是護理師的原文；答不出代號的那一段放進「其他」，每一段都答不出就整筆不採用 |
+| **兩句重點**（紀錄草稿最上面那句） | 程式把算好的事實（每筆告警的時間、持續、確認，觀察次數，無法判定分鐘數）交給模型寫成兩句 | 通過核對才採用；任何一項不過就用範本那一句 |
 
-1. 照 [hailo_model_zoo_genai](https://github.com/hailo-ai/hailo_model_zoo_genai) 安裝 HailoRT 與 hailo-ollama。
-   官方主要支援 Ubuntu（`.deb` 或 Docker）；Windows 要自己從原始碼編譯。
-2. 啟動：`hailo-ollama`
-3. 下載模型（只做一次）：
-   ```bash
-   curl http://localhost:8000/hailo/v1/list          # 看有哪些模型可以下載
-   curl http://localhost:8000/api/pull -H "Content-Type: application/json" -d '{"model": "qwen2:1.5b", "stream": true}'
-   ```
-4. 啟動護理站時加上 `--llm`：
-   ```bash
-   python scripts/nurse_station.py --llm http://localhost:8000
-   ```
-   啟動畫面第 3 行會顯示「已連上 hailo-ollama，模型：…」。hailo-ollama 在別台電腦就把 localhost 換成它的 IP。
-   預設自動挑已下載的模型（Qwen 優先），要指定就加 `--llm-model qwen2:1.5b`。
-5. （選用）Open WebUI：
-   ```bash
-   docker run -d --net=host -e OLLAMA_BASE_URL=http://127.0.0.1:8000 -v open-webui:/app/backend/data --name open-webui ghcr.io/open-webui/open-webui:main
-   ```
-   瀏覽器開 http://localhost:8080。
+兩句重點的核對：每個數字都要對得回事件紀錄、每一筆告警時間都要寫到、觀察次數與無法判定分鐘數要寫到、
+不能有建議用語、不能有事件紀錄沒有依據的評價（穩定、及時、未造成、未見…）、不能把輸入照抄回來。
 
-### 安全機制
+### 一張卡怎麼分：監測優先
 
-- 送給 LLM 的只有範本整理好的事件文字，沒有影像、沒有座標。
-- LLM 的輸出只要有一個數字對不上事件紀錄、用了沒辦法核對的中文數字、或出現「建議」這類臨床建議用語，
-  整份就退回範本。退回的原因會顯示在紀錄整理頁右側。
-- 簽核的紀錄會記下這份草稿是範本產生，還是哪一個模型改寫的。
+- **只有每一床都明確結束（收到治療結束訊號）之後，護理站才會用卡。** 「沒有影像」「離線」都不算結束。
+- 還有床在監測時：紀錄草稿用範本，「AI 分欄」會回覆還有哪幾床沒結束。
+- 每次請求都是 開卡 → 載入模型 → 生成 → 釋放模型 → 釋放卡，模型不常駐。
+- 卡還被占著（錯誤 74）時每 5 秒再試一次，草稿最多等 60 秒、分欄最多等 30 秒，等不到就用範本／維持原文。
+
+### 先量再上台
+
+```bash
+python scripts/try_llm.py --llm hailo      # 先關掉床邊程式與 UGen Utility
+```
+
+它用護理站實際會送的 prompt 與核對規則，跑 8 筆補充文字（兩種示範寫法各一輪）與 3 個場次的兩句重點，
+每一筆印出模型原樣的輸出、有沒有採用、載入與生成各幾秒，結尾有一張總表，完整結果存到 `results/llm_trial/`。
+**簡報上的秒數與正確率只能用這裡量到的。** 太慢就截這張總表放簡報，現場不跑。
+
+★ 還沒在實機驗過的：`--llm hailo` 這條路是照 12/15 在這台電腦上手動測通的呼叫方式寫的
+（`VDevice` → `LLM(vdevice, hef)` → `generate_all` → `release`），但整合後的版本還沒在卡上跑過；
+system 角色這版介面收不收、床邊行程結束後多久放掉卡，都要看 `try_llm.py` 與第一次完整 demo 的結果。
+
+---
+
+## 4b. 多床 demo（一次讀多支影片當成不同床位）
+
+```
+demo.bat            用 UGen300：4 床共用一張卡，其中 2 床開即時視窗，護理站開本地 LLM
+demo_nocard.bat     不用卡的備援：重播 results/clips 的關鍵點，LLM 用假模型
+```
+
+預設床位：Bed01 = clip1_drift（視窗）、Bed02 = clip2_blanket（視窗）、Bed03 = clip5_quiet、Bed04 = clip4_lowlight。
+要換就加參數，例如：
+
+```bash
+python scripts/launch_demo.py --beds "Bed01=demo:show,Bed02=clip5_quiet,Bed03=clip3_second_person"
+python scripts/launch_demo.py --speed 2          # 兩倍速播
+python scripts/launch_demo.py --llm off          # 不開本地 LLM
+```
+
+啟動前會檢查：影片與模型檔在不在、UGen Utility 有沒有關、port 8420 有沒有被占用。有問題會列出來並且不啟動。
+
+- 一張卡一次只給一個行程，所以多床是**一個行程、每床一條管線、共用卡**（`scripts/demo_multibed.py`），
+  不能開好幾個 `run_demo.py`（第二個會拿到錯誤 74）。
+- 影片照自己的時間播；各自播完就送出治療結束。全部結束後床邊行程退出、卡釋放，護理站才會用 LLM。
+- 視窗裡按 **Q** 全部結束、**L** 切換中英文、**N** 切換色票。
 
 ---
 

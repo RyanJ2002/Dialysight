@@ -92,7 +92,7 @@ def _duration(mp4: Path) -> float:
 
 
 def render(video: Path, backend: str, out_mp4: Path, hef: str | None,
-           reuse: bool) -> None:
+           reuse: bool, theme: str = "day") -> None:
     """跑 run_demo 算繪出整支影片，並確認後端真的是我們要的那個。"""
     if reuse and out_mp4.is_file():
         # ★ 沿用之前要確認它不是舊版算繪的。
@@ -109,7 +109,7 @@ def render(video: Path, backend: str, out_mp4: Path, hef: str | None,
 
     cmd = [sys.executable, str(ROOT / "scripts" / "run_demo.py"),
            "--video", str(video), "--backend", backend,
-           "--out", str(out_mp4),
+           "--out", str(out_mp4), "--theme", theme,
            # sink 會往 results/events_{bed}.jsonl 追加，而那份檔案刻意
            # 不進版控（見 results/README.md）。產圖不需要事件輸出。
            "--no-sink"]
@@ -210,7 +210,8 @@ def wait_for_alert(port: int, timeout: float) -> dict:
         f"http://localhost:{port} 看發生什麼事。")
 
 
-def shoot(port: int, out_dir: Path, lang: str = "zh") -> bool:
+def shoot(port: int, out_dir: Path, lang: str = "zh",
+          theme: str = "day") -> bool:
     """用 Playwright 截護理站的兩張圖。沒有 Playwright 就回 False。"""
     try:
         from playwright.sync_api import sync_playwright
@@ -223,7 +224,7 @@ def shoot(port: int, out_dir: Path, lang: str = "zh") -> bool:
             for tag, view, (w, h), what in STATION_SHOTS:
                 page = browser.new_page(viewport={"width": w, "height": h},
                                         device_scale_factor=2)
-                page.goto(f"http://127.0.0.1:{port}/?lang={lang}",
+                page.goto(f"http://127.0.0.1:{port}/?lang={lang}&theme={theme}",
                           wait_until="networkidle")
                 if view != "ward":
                     page.click(f'.nav[data-v="{view}"]')
@@ -261,6 +262,11 @@ def main() -> None:
     ap.add_argument("--reuse", action="store_true",
                     help="已經算繪過的 mp4 就不要重跑（只想換秒數時用）")
     ap.add_argument("--timeout", type=float, default=180.0)
+    ap.add_argument("--theme", choices=["light", "day", "dim", "night"],
+                    default="day",
+                    help="色票，床邊與護理站一起套。light＝白底，貼在白色"
+                         "投影片上不會像一塊補丁；dim／night 拿來做"
+                         "「夜班的樣子」那一頁。")
     ap.add_argument("--lang", choices=["zh", "en"], default="zh",
                     help="護理站截圖的語言。en 需要先套用英文模式"
                          "（add_english_mode.py）")
@@ -285,7 +291,7 @@ def main() -> None:
                 print(f"      ✗ 找不到 {video} —— 跳過")
                 continue
             mp4 = work / f"{clip.rsplit('.', 1)[0]}_{backend}.mp4"
-            render(video, backend, mp4, args.hef, args.reuse)
+            render(video, backend, mp4, args.hef, args.reuse, args.theme)
             grab(mp4, sec, out_dir / f"{tag}.png")
             made.append(tag)
             print()
@@ -297,10 +303,11 @@ def main() -> None:
             [sys.executable, str(ROOT / "scripts" / "nurse_station.py"),
              "--port", str(args.port), "--demo"],
             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-            env={**os.environ, "DIALYSIGHT_LANG": args.lang})
+            env={**os.environ, "DIALYSIGHT_LANG": args.lang,
+                 "DIALYSIGHT_THEME": args.theme})
         try:
             wait_for_alert(args.port, args.timeout)
-            if shoot(args.port, out_dir, args.lang):
+            if shoot(args.port, out_dir, args.lang, args.theme):
                 made += ["IMG-5b", "IMG-5c"]
             else:
                 # ★ 把「哪一個 Python」印出來。這個專案已經踩過兩次

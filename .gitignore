@@ -90,3 +90,5 @@ models/
 *.hef
 hailort.log
 results/events_*.jsonl 
+
+video/

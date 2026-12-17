@@ -30,7 +30,8 @@ from typing import Iterator, Optional
 from .fusion import ConsensusFusion, FusionConfig, FusionResult, Reliability
 from .inference.base import FrameObservation, make_backend
 from .sink import BedStatus, EventSink, StatusReporter, event_payload, make_sink
-from .temporal.cause import DEFAULT_DARK_LUMA, classify, frame_luma, histogram
+from .temporal.cause import (DEFAULT_DARK_LUMA, Continuity, classify, frame_luma,
+                             histogram)
 from .temporal.color import BleedingMonitor, ColorConfig
 from .temporal.fast_channel import FastChannel, FastChannelConfig
 from .temporal.features import (
@@ -214,6 +215,16 @@ class Pipeline:
         cc = cfg.get("cause") or {}
         self._dark_luma = float(cc.get("dark_luma", DEFAULT_DARK_LUMA))
         self._luma_stride = int(cc.get("luma_stride", 8))
+        # 細分「偵測不到人」：可能仍在床上／可能已離開床位。見 cause.Continuity。
+        # 用 subject.roi 當床區 —— 判別關閉時 ROI 仍然有定義。
+        cont = cc.get("continuity") or {}
+        self._continuity = Continuity(
+            (cfg.get("subject") or {}).get("roi") if cont.get("enabled", True) else None,
+            window_s=float(cont.get("window_s", 2.0)),
+            edge_margin=float(cont.get("edge_margin", 0.03)),
+            leave_disp=float(cont.get("leave_disp", 0.15)),
+            min_conf=float((cfg.get("filter") or {}).get("min_confidence", 0.5)),
+        )
         self._causes: list[str] = []
         self._finalized = False
         self._open_at_end = False
@@ -231,6 +242,11 @@ class Pipeline:
         if self._t_start is None:
             self._t_start = obs.timestamp
         self._t_last = obs.timestamp
+
+        # 每一格都記軀幹位置（包括基準線期間），消失時才回頭看最後幾秒。
+        # 只讀不寫 —— 跟下面的原因分類一樣，改不了任何判定。
+        self._continuity.observe(obs.timestamp, obs.keypoints,
+                                 (obs.meta or {}).get("n_detected"))
 
         # -- 層 1–2：特徵與平滑 -----------------------------------------
         raw = self.extractor(obs)
@@ -319,11 +335,11 @@ class Pipeline:
         # 它拿不到 state、event 或 reliability 的寫入權。
         cause = ""
         if fusion_result is not None and not fusion_result.usable:
-            cause = classify(
+            cause = self._continuity.refine(classify(
                 obs.meta,
                 frame_luma(obs.raw_frame, self._luma_stride),
                 self._dark_luma,
-            )
+            ))
             self._causes.append(cause)
 
         state = getattr(self.machine, "state", State.NORMAL)
@@ -409,6 +425,8 @@ class Pipeline:
             visibility=r.obs.visibility_ratio(),
             primary_value=r.deviations.get(self.primary, NAN),
             events_total=self._emitted,
+            # 只在無法判定時帶原因，讓護理站說得出「可能仍在床上」或「可能已離開床位」
+            cause=r.cause if state_str == "unreliable" else "",
             # ★ 用 `is None` 不要用 `or` —— 第一格的 timestamp 是 0.0，
             #   `self._t_start or ...` 會把它當成假值，uptime 永遠是 0。
             uptime_s=r.obs.timestamp - (

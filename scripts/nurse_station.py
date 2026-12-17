@@ -33,6 +33,7 @@
     GET  /api/records/<id>    單一床次的紀錄草稿
     POST /api/records/regen   {"session"}                    重新產生草稿
     POST /api/records/sign    {"session", "text", "actions", "nurse"}
+    POST /api/records/classify {"session", "text"}            請本地 LLM 替補充文字分欄
 
 ★ 護理站端的操作（確認、照護暫停、簽核）只存在護理站，
   不會回送床邊 —— 床邊的偵測永遠照常進行。
@@ -42,6 +43,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import socket
 import sys
 import threading
@@ -55,9 +57,13 @@ from urllib.parse import unquote
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
+from src.station.hailo_llm import (DEFAULT_HEF, HailoGenAIClient,  # noqa: E402
+                                   MockLLMClient, mock_reply)
 from src.station.records import (HEARTBEAT_S, LLMClient, build_draft,  # noqa: E402
+                                 classify_note,
                                  check_claims, fact_check, list_item,
                                  llm_rewrite, session_window)
+from src.station import handover as HO  # noqa: E402
 
 # Windows 的繁中主控台預設 cp950，而這支腳本會印 ✓ ✗ ★ 之類的符號。
 # 輸出被 pipe 或重導向時 Python 改用系統編碼 → UnicodeEncodeError，
@@ -70,11 +76,17 @@ except Exception:
 PAGE = ROOT / "src" / "station" / "dashboard.html"
 
 def _page_bytes() -> bytes:
-    # 環境變數 DIALYSIGHT_LANG=en 時，網頁預設顯示英文（瀏覽器上的切換鈕仍然可以改）
+    # 兩個環境變數都只是「預設值」，瀏覽器上的切換鈕一樣可以改：
+    #   DIALYSIGHT_LANG=en              預設顯示英文
+    #   DIALYSIGHT_THEME=dim|night      預設用調暗／夜視色票
+    # 截圖與錄影腳本靠這兩個決定要產出哪一種畫面。
     import os
     html = PAGE.read_text(encoding="utf-8")
     if os.environ.get("DIALYSIGHT_LANG", "").lower() == "en":
         html = html.replace("<html ", '<html data-default-lang="en" ', 1)
+    theme = os.environ.get("DIALYSIGHT_THEME", "").lower()
+    if theme in ("dim", "night"):
+        html = html.replace("<html ", f'<html data-default-theme="{theme}" ', 1)
     return html.encode("utf-8")
 
 
@@ -82,6 +94,8 @@ OFFLINE_AFTER_S = 20.0      # 多久沒心跳就當作離線
 ESCALATE_AFTER_S = 60.0     # 告警多久沒人確認就升級提醒
 SPARK_LEN = 180             # 趨勢圖：180 筆心跳 ≈ 15 分鐘
 ACK_SHOW_S = 600.0          # 「已確認」在卡片上留多久
+NEVER_GRACE_S = 30.0        # 名單上的床，護理站啟動後多久還沒心跳就算「從未上線」
+#                            （給「先開護理站、再開床邊」的正常順序留時間）
 
 
 def _iso(epoch: float) -> str:
@@ -107,6 +121,10 @@ class Store:
         self.enter = enter
         self.demo = False
         self.llm = llm
+        # 這一班應該在線的床。沒設就只顯示送過心跳的床 ——
+        # 那樣一台從沒開機的床邊主機在護理站上**根本不存在**，沒人會發現。
+        self.expected: list[str] = []
+        self.never_ack: dict[str, dict] = {}
         self._llm_cache: dict[str, dict] = {}
 
         self.n_events = 0
@@ -163,6 +181,9 @@ class Store:
                 state = payload.get("state")
                 if state != b.get("state"):
                     b["_state_since"] = now
+                # ★ cause 只在無法判定時才送。先清掉，否則恢復正常的心跳沒帶
+                #   這個欄位，update() 會把上一次的原因留下來，下次顯示過期的原因。
+                b.pop("cause", None)
                 b.update({k: v for k, v in payload.items() if k != "events"})
                 b["_seen"] = now
                 if _num(payload.get("uptime")):
@@ -278,6 +299,28 @@ class Store:
                        "after_s": after, "ts": _iso(now)})
             return {"ok": True, "after_s": after}
 
+    def ack_offline(self, bed: str, nurse: str) -> dict:
+        """護理師表示「知道這床離線了，正在處理」。只關掉提示音，紅色留著。
+
+        ★ 床邊恢復心跳時自動失效（見 snapshot）—— 下一次離線是新的事件，
+          不能被上一次的「已知悉」蓋掉。
+        """
+        with self.lock:
+            now = time.time()
+            b = self.beds.get(bed)
+            entry = {"by": nurse, "at": now}
+            if b is not None:
+                if now - b.get("_seen", 0) < OFFLINE_AFTER_S:
+                    return {"ok": False, "error": "這床目前在線"}
+                b["offline_ack"] = {**entry, "seen": b.get("_seen", 0)}
+            elif bed in self.expected:
+                self.never_ack[bed] = entry
+            else:
+                return {"ok": False, "error": "沒有這床"}
+            self._log({"type": "station_offline_ack", "bed": bed, "nurse": nurse,
+                       "ts": _iso(now)})
+            return {"ok": True}
+
     def _pause_active(self, b: dict, now: float) -> bool:
         p = b.get("pause")
         if p and p["until"] <= now:
@@ -342,6 +385,16 @@ class Store:
             for bed, b in sorted(self.beds.items()):
                 display, online, paused = self._display(b, now)
                 pend = b.get("pending")
+                if online and b.get("offline_ack"):
+                    b.pop("offline_ack")           # 回來了：上一次的已知悉作廢
+                offline = None
+                if display == "offline":
+                    since = max(0.0, now - b.get("_seen", 0) - OFFLINE_AFTER_S)
+                    oa = b.get("offline_ack")
+                    offline = {"since_s": round(since),
+                               "escalated": since > ESCALATE_AFTER_S and not oa,
+                               "acked": None if not oa else {
+                                   "by": oa["by"], "ago_s": round(now - oa["at"])}}
                 ack = b.get("ack")
                 if ack and now - ack["at"] > ACK_SHOW_S:
                     ack = None
@@ -354,6 +407,7 @@ class Store:
                     "display": display,
                     "state_since_s": round(now - b.get("_state_since", now)),
                     "visibility": b.get("visibility"),
+                    "cause": b.get("cause") if display == "unreliable" else None,
                     "value": b.get("value"),
                     "uptime": b.get("uptime"),
                     "start": b.get("_start"),
@@ -377,16 +431,117 @@ class Store:
                     },
                     # ★ 結束時還在告警中 —— 這床不是平安結束，要看得出來
                     "open_at_end": b.get("open_at_end", False),
+                    "offline": offline,
                 })
+            beds += self._roster_rows(now)
+            beds.sort(key=lambda r: r["bed"])
             return {
                 "beds": beds,
                 "now": now,
                 "enter": self.enter,
                 "escalate_after_s": ESCALATE_AFTER_S,
+                "expected": list(self.expected),
                 "records_pending": sum(1 for sid, s in self.sessions.items()
                                        if s["end"] is not None and sid not in self.signed),
                 "demo": self.demo,
             }
+
+    def _roster_rows(self, now: float) -> list[dict]:
+        """名單上但從沒送過心跳的床。
+
+        護理站剛啟動的 NEVER_GRACE_S 秒內顯示「等待連線」（灰色），之後才算
+        「從未上線」並以告警呈現 —— 正常順序是先開護理站、再開床邊。
+        """
+        rows = []
+        up = now - self.started
+        for bed in self.expected:
+            if bed in self.beds:
+                continue
+            waiting = up < NEVER_GRACE_S
+            since = max(0.0, up - NEVER_GRACE_S)
+            na = self.never_ack.get(bed)
+            rows.append({
+                "bed": bed, "session": None, "online": False, "age_s": None,
+                "state": "never", "display": "awaiting" if waiting else "never",
+                "state_since_s": round(up), "visibility": None, "value": None,
+                "uptime": None, "start": None, "events": 0, "spark": [],
+                "pending": None, "ack": None, "pause": None, "open_at_end": False,
+                "offline": None if waiting else {
+                    "since_s": round(since),
+                    "escalated": since > ESCALATE_AFTER_S and not na,
+                    "acked": None if not na else {"by": na["by"],
+                                                  "ago_s": round(now - na["at"])}},
+            })
+        return rows
+
+    # ------------------------------------------------------------------
+    # 卡的分時：監測優先，LLM 只在所有床都停止後
+    # ------------------------------------------------------------------
+
+    def idle_for_ai(self) -> tuple[bool, str, str]:
+        """卡空出來了嗎？(可以, 中文原因, 英文原因)
+
+        只有**每一床都明確結束**（收到 session_end）才算。刻意不用這兩種訊號：
+
+          · 沒有影像 —— 攝影機歪掉、鏡頭被蓋住時病人還在透析，正是最需要
+            監測的時候。用它當觸發條件，等於在最需要看的時候把卡讓給 LLM。
+          · 離線     —— 可能只是網路斷了，床邊主機還在用卡。
+
+        名單上從沒上線的床不擋：它從沒用過卡。
+        """
+        with self.lock:
+            if not self.beds:
+                return False, "還沒有任何床次", "No sessions yet"
+            busy = sorted(bed for bed, b in self.beds.items() if b.get("state") != "ended")
+            if busy:
+                shown = [HO.bed_label(b) for b in busy[:3]]
+                more = len(busy) > 3
+                names = "、".join(shown) + ("等" if more else "")
+                names_en = ", ".join(shown) + (", …" if more else "")
+                return (False,
+                        f"還有 {len(busy)} 床沒結束（{names}），AI 改寫要等所有床都停止",
+                        f"{len(busy)} bed(s) not ended ({names_en}) — AI rewrite waits "
+                        f"until every bed has stopped")
+            return True, "", ""
+
+    def handover(self) -> dict:
+        rows = self.snapshot()["beds"]
+        with self.lock:
+            out = HO.build(rows, list(self.events), self.sessions, self.signed,
+                           self.started, time.time(), HEARTBEAT_S)
+        ok, why, why_en = self.idle_for_ai()
+        out["ai"] = {"available": self.llm is not None, "ready": ok and self.llm is not None,
+                     "reason_zh": why, "reason_en": why_en,
+                     "model": self.llm.model_name if self.llm else None}
+        return out
+
+    def handover_ai(self, lang: str) -> dict:
+        """AI 改寫交班摘要。卡不空就拒絕；改寫沒過核對就退回範本。"""
+        base = self.handover()
+        tmpl = base["text_en"] if lang == "en" else base["text_zh"]
+        if self.llm is None:
+            return {"ok": False, "status": "off", "text": tmpl,
+                    "reason_zh": "護理站沒有開 --llm", "reason_en": "Station started without --llm"}
+        if not base["ai"]["ready"]:
+            return {"ok": False, "status": "waiting", "text": tmpl,
+                    "reason_zh": base["ai"]["reason_zh"], "reason_en": base["ai"]["reason_en"]}
+        t0 = time.monotonic()
+        try:
+            with self.llm.lock:      # 跟紀錄草稿共用一把鎖：同一時間只送一個請求給卡
+                out = self.llm.chat(HO.PROMPT_EN if lang == "en" else HO.PROMPT_ZH, tmpl,
+                                    keep_alive=0).strip()
+        except Exception as e:
+            why = f"{type(e).__name__}: {e}"[:160]
+            return {"ok": True, "status": "fallback", "text": tmpl, "reason_zh": why,
+                    "reason_en": why, "ms": int((time.monotonic() - t0) * 1000)}
+        ms = int((time.monotonic() - t0) * 1000)
+        why = HO.check_rewrite(out, tmpl)
+        self._log({"type": "llm_handover", "status": "fallback" if why else "ok",
+                   "reason": why, "ms": ms, "ts": _iso(time.time())})
+        if why:
+            return {"ok": True, "status": "fallback", "text": tmpl, "reason_zh": why,
+                    "reason_en": why, "ms": ms}
+        return {"ok": True, "status": "ok", "text": out, "model": self.llm.model_name, "ms": ms}
 
     def event_log(self) -> list[dict]:
         """本班事件：告警、觀察、無法判定、照護暫停，統一成同一種列（新 → 舊）。
@@ -579,6 +734,9 @@ class Store:
                  and session_window(h)[1] <= start),
                 key=lambda h: session_window(h)[0])
             d = build_draft(sid, s, history, self.signed.get(sid))
+            # 畫面用：有沒有本地 LLM 可以替補充文字分欄
+            d["ai"] = {"available": self.llm is not None,
+                       "model": self.llm.model_name if self.llm else None}
             if d["signed"]:
                 d["meta"]["method"] = d["signed"].get("generated_by", d["meta"]["method"])
             if self.llm is None or d["signed"]:
@@ -589,6 +747,12 @@ class Store:
                 d["llm"] = {"status": "off"}
                 return d
             if c is None:
+                # ★ 監測優先。有床還在監測時不請 LLM —— 它跟姿態模型搶同一張卡。
+                #   不寫進快取：所有床停止之後再打開，就會正常起草。
+                ok, why, _ = self.idle_for_ai()
+                if not ok:
+                    d["llm"] = {"status": "fallback", "reason": why}
+                    return d
                 c = self._llm_cache[sid] = {"status": "running", "model": self.llm.model_name}
                 threading.Thread(target=self._llm_job, args=(sid, d), daemon=True).start()
             d["llm"] = dict(c)
@@ -606,6 +770,28 @@ class Store:
                        "model": result.get("model"), "ms": result.get("ms"),
                        "reason": result.get("reason"), "ts": _iso(time.time())})
 
+    def classify(self, sid: str, text: str) -> dict:
+        """請 LLM 替護理師的補充文字分欄。不寫入任何東西：結果回給畫面，護理師確認後才簽核。
+
+        卡的規則跟草稿、交班摘要一樣：監測優先，所有床都結束才請 LLM。
+        """
+        if self.llm is None:
+            return {"ok": False, "status": "off", "reason": "護理站沒有開 --llm"}
+        with self.lock:
+            if sid not in self.sessions:
+                return {"ok": False, "status": "off", "reason": "找不到這個床次"}
+        ok, why, _ = self.idle_for_ai()
+        if not ok:
+            return {"ok": False, "status": "waiting", "reason": why}
+        r = classify_note(text, self.llm)
+        with self.lock:
+            # 紀錄檔只留結果與耗時，不留護理師打的原文
+            self._log({"type": "llm_note", "session": sid, "status": r["status"],
+                       "model": r.get("model"), "ms": r.get("ms"),
+                       "labels": r.get("labels"), "reason": r.get("reason"),
+                       "ts": _iso(time.time())})
+        return {"ok": r["status"] == "ok", **r}
+
     def regen(self, sid: str) -> dict:
         with self.lock:
             c = self._llm_cache.get(sid)
@@ -615,7 +801,8 @@ class Store:
             return {"ok": True}
 
     def sign(self, sid: str, text: str, actions: str, complaint: str,
-             nurse: str) -> dict:
+             nurse: str, response: str = "", other: str = "",
+             sorted_by: str = "") -> dict:
         if sid in self.signed:
             return {"ok": False, "error": "這個床次已經簽核過了"}
         draft = self.draft(sid, start_llm=False)
@@ -631,6 +818,9 @@ class Store:
                 "signed_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
                 "nurse": nurse, "summary": text,
                 "actions": actions, "complaint": complaint,
+                "response": response, "other": other,
+                # 補充文字是誰分欄的：空字串 = 護理師自己寫的一整段；否則是模型名稱
+                "supplement_sorted_by": sorted_by,
                 "events": [it["ref"] for it in draft["items"] if it["ref"].startswith("#")],
                 "fact_check": {"ok": not unmatched and not wrong_claims,
                                "unmatched": unmatched,
@@ -686,6 +876,10 @@ class Handler(BaseHTTPRequestHandler):
             self._json({"ok": True, "bytes": size})
         elif path == "/api/ack":
             self._json(s.ack(str(body.get("bed")), nurse))
+        elif path == "/api/ack_offline":
+            self._json(s.ack_offline(str(body.get("bed")), nurse))
+        elif path == "/api/handover/ai":
+            self._json(s.handover_ai(str(body.get("lang") or "zh")))
         elif path == "/api/pause":
             self._json(s.pause(str(body.get("bed")), body.get("minutes", 10), nurse))
         elif path == "/api/resume":
@@ -695,7 +889,12 @@ class Handler(BaseHTTPRequestHandler):
         elif path == "/api/records/sign":
             self._json(s.sign(str(body.get("session")), str(body.get("text", "")),
                               str(body.get("actions", ""))[:2000],
-                              str(body.get("complaint", ""))[:2000], nurse))
+                              str(body.get("complaint", ""))[:2000], nurse,
+                              str(body.get("response", ""))[:2000],
+                              str(body.get("other", ""))[:2000],
+                              str(body.get("sorted_by", ""))[:80]))
+        elif path == "/api/records/classify":
+            self._json(s.classify(str(body.get("session")), str(body.get("text", ""))[:2000]))
         else:
             self._json({"error": "not found"}, 404)
 
@@ -711,6 +910,8 @@ class Handler(BaseHTTPRequestHandler):
             self._json(s.snapshot())
         elif path == "/api/events":
             self._json(s.event_log())
+        elif path == "/api/handover":
+            self._json(s.handover())
         elif path == "/api/report":
             self._json(s.report())
         elif path == "/api/stats":
@@ -744,11 +945,18 @@ def main() -> None:
                     help="簽核後的護理紀錄")
     ap.add_argument("--enter", type=float, default=0.15,
                     help="趨勢圖上畫的門檻線（跟床邊 state_machine.enter_threshold 一致）")
+    ap.add_argument("--beds", default=os.environ.get("DIALYSIGHT_BEDS", ""),
+                    help="這一班應該在線的床，逗號分隔（例 Bed07 或 Bed01,Bed02）。"
+                         "名單上的床沒有心跳也會出現在護理站上，超過寬限期以告警呈現。"
+                         "也可以用環境變數 DIALYSIGHT_BEDS")
     ap.add_argument("--demo", action="store_true",
                     help="模擬 8 床與幾份已結束的床次，沒有床邊主機也能操作")
-    ap.add_argument("--llm", metavar="URL",
-                    help="選用：hailo-ollama 的網址（例 http://localhost:8000），"
-                         "紀錄草稿交給 Hailo-10H 上的 LLM 改寫")
+    ap.add_argument("--llm", metavar="hailo|mock|URL",
+                    help="選用：本地 LLM。hailo = 用 Hailo GenAI Python 介面直接在 UGen300 上跑"
+                         "（不需要 hailo-ollama）；mock = 假模型，沒有卡時排練用；"
+                         "網址 = hailo-ollama（例 http://localhost:8000）")
+    ap.add_argument("--llm-hef", default=DEFAULT_HEF,
+                    help="搭配 --llm hailo：LLM 的 HEF 檔（預設是 UGen Utility 下載的 Qwen3-1.7B）")
     ap.add_argument("--llm-model", default="auto",
                     help="hailo-ollama 上的模型名稱；auto = 挑已下載的模型（Qwen 優先）")
     args = ap.parse_args()
@@ -760,7 +968,14 @@ def main() -> None:
         if args.records == ap.get_default("records"):
             records = records.with_name("nursing_records_demo.jsonl")
 
-    llm = LLMClient(args.llm, args.llm_model) if args.llm else None
+    if not args.llm:
+        llm = None
+    elif args.llm == "hailo":
+        llm = HailoGenAIClient(args.llm_hef)
+    elif args.llm == "mock":
+        llm = MockLLMClient(mock_reply)
+    else:
+        llm = LLMClient(args.llm, args.llm_model)
     try:
         server = ThreadingHTTPServer((args.host, args.port), Handler)
     except OSError as e:
@@ -768,6 +983,7 @@ def main() -> None:
                  f"關掉它或改用 --port 8421。")
 
     store = Store(log, records, enter=args.enter, llm=llm)
+    store.expected = [b.strip() for b in args.beds.split(",") if b.strip()]
     Handler.store = store
     if args.demo:
         from src.station.demo import start_demo
@@ -788,8 +1004,17 @@ def main() -> None:
         print(f"   別台電腦    床邊 config 的 sink.http 改成 "
               f"http://{ips[0]}:{args.port}/ingest{more}")
     if llm is None:
-        print("3. AI 草稿     未啟用，紀錄草稿用範本。"
-              "要接 Hailo LLM：加 --llm http://localhost:8000")
+        print("3. 本地 LLM    未啟用，紀錄與交班摘要用範本。"
+              "要用 UGen300 上的 Qwen3：加 --llm hailo")
+    elif args.llm == "hailo":
+        if Path(args.llm_hef).is_file():
+            print(f"3. 本地 LLM    Hailo GenAI · {llm.model_name}。"
+                  "所有床都結束後才會用卡，用完就釋放")
+        else:
+            print(f"3. 本地 LLM    ✗ 找不到模型檔 {args.llm_hef}"
+                  "（用 --llm-hef 指定）。先用範本")
+    elif args.llm == "mock":
+        print("3. 本地 LLM    假模型（mock），沒有用到卡。只給排練畫面用")
     else:
         try:
             names = llm.models()

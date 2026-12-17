@@ -36,6 +36,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from src.pipeline import Pipeline
 from src.report import session_report
+from src.sink import station_link
 from src.visualize import (DemoRenderer, PreviewWindow, layout_from_config,
                            make_writer, thresholds_from_config)
 
@@ -65,6 +66,39 @@ def probe_fps(video: str) -> float:
     return float(fps)
 
 
+def station_preflight(cfg: dict, require: bool) -> bool:
+    """開跑前先連一次護理站。
+
+    ★ 現場最可能出包的一件事：先開了床邊、後開護理站（或根本沒開）。
+      床邊畫面一切正常，結尾還印 ✓，但事件全卡在記憶體裡。
+      這裡只做 TCP 連線，不送任何東西，所以不會在護理站留下假事件。
+    """
+    import socket
+    from urllib.parse import urlparse
+    url = (cfg.get("sink") or {}).get("http")
+    if not url:
+        return True
+    u = urlparse(url)
+    host = u.hostname or "localhost"
+    port = u.port or (443 if u.scheme == "https" else 80)
+    try:
+        with socket.create_connection((host, port), timeout=1.5):
+            pass
+        print(f"[run_demo] 護理站 {host}:{port} 連得到", flush=True)
+        return True
+    except OSError as e:
+        print("\n" + "!" * 68, flush=True)
+        print(f"✗ 連不到護理站 {url}（{type(e).__name__}）", flush=True)
+        print("  床邊會照常顯示、照常記錄，但事件不會送到護理站 ——", flush=True)
+        print("  而且畫面上看起來一切正常。", flush=True)
+        print("  → 先啟動護理站：python scripts/nurse_station.py", flush=True)
+        print("  → 刻意不接護理站就加 --no-sink", flush=True)
+        print("!" * 68 + "\n", flush=True)
+        if require:
+            raise SystemExit(2)
+        return False
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--video", required=True)
@@ -76,10 +110,18 @@ def main() -> None:
                     help="強制使用單閾值狀態機（對照組）")
     ap.add_argument("--no-sink", action="store_true",
                     help="不要寫事件檔／不送護理站")
+    ap.add_argument("--require-station", action="store_true",
+                    help="開跑前連不到護理站就拒絕啟動（現場 demo 用這個）")
     # 沒有這兩個參數的話，唯一用 UGen300 的方法是去改 config/default.yaml ——
     # 而那份 config 預設 ultralytics，所以 demo 會安靜地跑在 CPU 上。
     ap.add_argument("--backend", choices=["ultralytics", "hailo", "replay"],
                     default=None, help="覆寫 config 的 inference.backend")
+    ap.add_argument("--theme", choices=["light", "day", "dim", "night"],
+                    default=None,
+                    help="畫面色票，覆蓋 config 的 visualize.theme。"
+                         "light＝白底（投影片、列印、明亮診間），"
+                         "day＝預設深色，dim＝病室調暗仍要讀色碼，"
+                         "night＝床邊緊鄰睡著的病人。執行中按 N 循環。")
     ap.add_argument("--hef", default=None,
                     help="搭配 --backend hailo，指定 HEF 路徑")
     args = ap.parse_args()
@@ -111,6 +153,8 @@ def main() -> None:
         print("!" * 68 + "\n", flush=True)
 
     layout = layout_from_config(cfg)
+    if args.theme:
+        layout.theme = args.theme
     renderer = DemoRenderer(
         layout=layout,
         thresholds=thresholds_from_config(cfg),
@@ -119,6 +163,9 @@ def main() -> None:
         # 算繪出來的畫面會寫著 22 FPS，和「每床節流到 10 FPS」打架。
         input_fps=(cfg.get("inference") or {}).get("target_fps"),
     )
+
+    if not args.no_sink:
+        station_preflight(cfg, args.require_station)
 
     fps = probe_fps(args.video)
     pipe = Pipeline(
@@ -147,6 +194,8 @@ def main() -> None:
     preview = (PreviewWindow("DialySight", layout.width, layout.height)
                if args.show else None)
     color_cfg = pipe.color_cfg if pipe.color_enabled else None
+    renderer.set_station_link(lambda: station_link(pipe.sink))
+    _last_link = None
     last_ts = 0.0
 
     # 執行中的全盲偵測。基準線應該在 duration_s 內建立；拖到兩倍還沒建起來，
@@ -177,6 +226,16 @@ def main() -> None:
                     print("  → 最可能的原因是臥姿判定。試 require_lying: false。",
                           flush=True)
                 print("!" * 68 + "\n", flush=True)
+            # 連線狀態變成 down 的那一刻在終端機也喊一次。畫面上有紅色
+            # 晶片，但台上的人不一定正看著床邊那一塊。
+            if _n_frames % 50 == 0:
+                lk = station_link(pipe.sink)
+                st = lk.get("state") if lk else None
+                if st == "down" and _last_link != "down":
+                    print(f"\n✗ 護理站連不上（待送 {lk['pending']} 筆）—— 床邊照常偵測，但告警送不到護理站", flush=True)
+                elif st == "ok" and _last_link == "down":
+                    print("\n✓ 護理站恢復連線，佇列裡的事件會補送", flush=True)
+                _last_link = st
             canvas = renderer.render(
                 result.obs,
                 result.display_features,     # 偏離量 + 滲血訊號
@@ -197,6 +256,8 @@ def main() -> None:
                 key = cv2.waitKey(1) & 0xFF
                 if key in (ord("l"), ord("L")):
                     renderer.toggle_language()
+                if key in (ord("n"), ord("N")):
+                    renderer.cycle_theme()
                 if key == ord("q"):
                     break
     finally:
@@ -206,6 +267,7 @@ def main() -> None:
             cv2.destroyAllWindows()
 
     summary = pipe.summary()        # ★ 先取 summary，close() 之後 sink 統計就沒了
+    link_end = station_link(pipe.sink)
     pipe.close()
     print(json.dumps(summary, ensure_ascii=False, indent=2))
 
@@ -213,6 +275,16 @@ def main() -> None:
     if not args.no_sink and sink_cfg.get("jsonl"):
         path = str(sink_cfg["jsonl"]).replace("{bed}", pipe.bed_id)
         print(f"\n✓ 事件輸出 → {path}（打開來看：裡面沒有任何影像）")
+    if link_end is not None:
+        # ★ 以前這裡無條件印 ✓，即使護理站一筆都沒收到。
+        if link_end["sent"] > 0 and link_end["state"] == "ok" and link_end["pending"] == 0:
+            print(f"✓ 護理站收到 {link_end['sent']} 筆（{link_end['url']}）")
+        else:
+            print("\n" + "!" * 68)
+            print(f"✗ 護理站沒有收齊：已送 {link_end['sent']}、失敗 {link_end['failed']}、"
+                  f"還在佇列 {link_end['pending']}、丟棄 {link_end['dropped']}")
+            print("  床邊的本地紀錄是完整的，但護理師當下沒有收到這些告警。")
+            print("!" * 68)
 
     if args.report:
         events = pipe.machine.confirmed_events()

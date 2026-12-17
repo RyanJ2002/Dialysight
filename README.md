@@ -254,7 +254,7 @@ pip install -r requirements.txt
 python scripts/selftest.py
 ```
 
-`selftest.py` runs **142 checks** and needs nothing but Python and the requirements — the one
+`selftest.py` runs **256 checks** and needs nothing but Python and the requirements — the one
 check that needs a Hailo card is skipped on machines without one. It exercises the sliding
 windows, both channels, the fusion layer, subject selection, bleeding discrimination, payload
 validation, the cause classifier, the 2-D arm feature, device/model sharing, input throttling,
@@ -350,7 +350,7 @@ config/
   baseline.yaml             control group — see "How the control group is defined"
   webcam.yaml               try it right now with a laptop camera
 scripts/
-  selftest.py               ★ 142 checks, no footage and no hardware required
+  selftest.py               ★ 256 checks, no footage and no hardware required
   verify_equivalence.py     ★ CPU vs UGen300 at three layers: keypoints, features, events
   run_clips.py              ★ every clip, one table, identical settings
   bench_streams.py          ★ multi-stream throughput, sweep and sustained

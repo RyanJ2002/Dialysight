@@ -20,6 +20,7 @@ import math
 import random
 import sys
 import tempfile
+import threading
 import time
 from pathlib import Path
 
@@ -1521,6 +1522,701 @@ def test_clip_resolution() -> bool:
     return True
 
 
+def _load_script(name: str):
+    import importlib.util
+    here = Path(__file__).resolve().parent
+    spec = importlib.util.spec_from_file_location(f"_st_{name}", str(here / f"{name}.py"))
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def test_station_link() -> bool:
+    section("21. 護理站連線 ★ 告警送不到護理站時，床邊要說出來")
+
+    # 為什麼有這一節：12/07 實測，護理站沒開時床邊畫面一切正常、結尾還印
+    # 「✓ 事件輸出」，但 sent 0 / failed 7 / pending 31 —— 事件全卡在記憶體，
+    # 而且沒有任何東西大聲說。床邊偵測沒壞，壞的是「告警送不到護理師」。
+    import socket
+    import threading
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+    from src.sink import CompositeSink, HTTPSink, JSONLSink, station_link
+
+    def free_port() -> int:
+        with socket.socket() as so:
+            so.bind(("127.0.0.1", 0))
+            return so.getsockname()[1]
+
+    def wait_state(sink, want, timeout=4.0):
+        t0 = time.monotonic()
+        while time.monotonic() - t0 < timeout:
+            if sink.link()["state"] == want:
+                return True
+            time.sleep(0.05)
+        return False
+
+    payload = {"type": "status", "bed": "Bed00", "state": "normal"}
+
+    dead = HTTPSink(f"http://127.0.0.1:{free_port()}/ingest",
+                    timeout=0.5, retry_interval=0.2)
+    first = dead.link()["state"]
+    dead.emit(payload)
+    went_down = wait_state(dead, "down")
+    lk = dead.link()
+    dead.close()
+    record("還沒送過時是 connecting", first == "connecting", "不是 ok，也不是 down")
+    record("連不上時變成 down ★", went_down and lk["pending"] >= 1,
+           f"pending {lk['pending']}　failed {lk['failed']}")
+
+    class OK(BaseHTTPRequestHandler):
+        def do_POST(self):
+            self.rfile.read(int(self.headers.get("Content-Length", 0)))
+            self.send_response(200)
+            self.end_headers()
+
+        def log_message(self, *a):
+            pass
+
+    srv = ThreadingHTTPServer(("127.0.0.1", 0), OK)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    live = HTTPSink(f"http://127.0.0.1:{srv.server_address[1]}/ingest",
+                    timeout=1.0, retry_interval=0.2)
+    live.emit(payload)
+    ok = wait_state(live, "ok")
+    lk2 = live.link()
+    record("送得出去時是 ok", ok and lk2["sent"] >= 1 and lk2["pending"] == 0,
+           f"sent {lk2['sent']}")
+
+    with tempfile.TemporaryDirectory() as td:
+        comp = CompositeSink([JSONLSink(Path(td) / "e.jsonl"), live])
+        record("station_link 找得到組合裡的 HTTP",
+               (station_link(comp) or {}).get("state") == "ok", "")
+        jl = JSONLSink(Path(td) / "f.jsonl")
+        record("沒有 HTTP 時回 None",
+               station_link(jl) is None and station_link(None) is None,
+               "沒有護理站就不畫，不是畫一個假的狀態")
+        jl.close()
+    live.close()
+    srv.shutdown()
+
+    rd = _load_script("run_demo")
+    closed = {"sink": {"http": f"http://127.0.0.1:{free_port()}/ingest"}}
+    srv2 = ThreadingHTTPServer(("127.0.0.1", 0), OK)
+    threading.Thread(target=srv2.serve_forever, daemon=True).start()
+    opened = {"sink": {"http": f"http://127.0.0.1:{srv2.server_address[1]}/ingest"}}
+    import contextlib
+    import io
+    with contextlib.redirect_stdout(io.StringIO()):
+        a = rd.station_preflight(closed, require=False)
+        b = rd.station_preflight(opened, require=False)
+        try:
+            rd.station_preflight(closed, require=True)
+            refused = False
+        except SystemExit:
+            refused = True
+    srv2.shutdown()
+    record("開跑前檢查：連不到回 False", a is False and b is True, "")
+    record("--require-station 連不到就拒絕啟動 ★", refused, "現場 demo 用這個")
+
+    import numpy as np
+    from src.inference.base import NUM_KEYPOINTS, FrameObservation, Keypoint
+    from src.temporal.state_machine import State
+    from src.visualize import DemoRenderer, LayoutConfig
+    r = DemoRenderer(layout=LayoutConfig(language="en"),
+                     thresholds={"enter": .15, "exit": .10})
+    k = [Keypoint(0, 0, 0.0) for _ in range(NUM_KEYPOINTS)]
+    obs = FrameObservation(0, 1.0, k, raw_frame=np.full((240, 320, 3), 40, np.uint8))
+    base = r.render(obs, {"arm_displacement": .05}, State.NORMAL, None, 1.0)
+    r.set_station_link(lambda: {"state": "down", "pending": 31, "sent": 0,
+                                "failed": 7, "dropped": 0, "url": "x"})
+    down = r.render(obs, {"arm_displacement": .05}, State.NORMAL, None, 1.0)
+    r.set_station_link(lambda: (_ for _ in ()).throw(RuntimeError("boom")))
+    broken = r.render(obs, {"arm_displacement": .05}, State.NORMAL, None, 1.0)
+    record("斷線時畫面上確實多了東西",
+           base.shape == down.shape and int(np.abs(base.astype(int) - down.astype(int)).sum()) > 0,
+           "頂端紅色晶片 + 底部待送筆數")
+    record("讀連線狀態出錯時照常算繪", broken.shape == base.shape,
+           "輔助資訊讀不到就不畫，算繪不能因此中斷")
+    return True
+
+
+def test_offline_alarm() -> bool:
+    section("22. 離線以告警呈現 ★ 一盒掛掉＝八床同時沒人看")
+
+    ns = _load_script("nurse_station")
+    with tempfile.TemporaryDirectory() as td:
+        st = ns.Store(Path(td) / "log.jsonl", Path(td) / "rec.jsonl")
+        now = time.time()
+        hb = {"type": "status", "bed": "Bed01", "session": "s1", "state": "normal",
+              "value": 0.02, "visibility": 0.9, "uptime": 60}
+
+        def row(bed):
+            return next((b for b in st.snapshot()["beds"] if b["bed"] == bed), None)
+
+        st.ingest(hb, 120, at=now - ns.OFFLINE_AFTER_S - 5)
+        r1 = row("Bed01")
+        record("20 秒沒心跳 → 離線，並帶離線資訊",
+               r1["display"] == "offline" and r1["offline"] is not None
+               and not r1["offline"]["escalated"],
+               f"since {r1['offline']['since_s'] if r1['offline'] else None} s")
+
+        st.beds["Bed01"]["_seen"] = now - ns.OFFLINE_AFTER_S - ns.ESCALATE_AFTER_S - 5
+        r2 = row("Bed01")
+        record("離線超過 60 秒沒人處理 → 升級 ★",
+               r2["offline"]["escalated"] is True, "跟告警同一套：每 20 秒重複提示")
+
+        ok = st.ack_offline("Bed01", "護理師 A")["ok"]
+        r3 = row("Bed01")
+        record("已知悉之後不再升級，但仍是離線",
+               ok and r3["display"] == "offline" and r3["offline"]["acked"]
+               and not r3["offline"]["escalated"],
+               "只關提示音，紅色留著")
+
+        st.ingest(hb, 120)                      # 回來了
+        r4 = row("Bed01")
+        st.beds["Bed01"]["_seen"] = now - ns.OFFLINE_AFTER_S - 5   # 又掉了
+        r5 = row("Bed01")
+        record("恢復連線後已知悉作廢 ★",
+               r4["display"] != "offline" and r5["offline"]["acked"] is None,
+               "下一次離線是新的事件，不能被上一次的已知悉蓋掉")
+
+        st.ingest(hb, 120)
+        record("在線的床不能按已知悉",
+               st.ack_offline("Bed01", "護理師 A")["ok"] is False, "")
+
+        st.expected = ["Bed01", "Bed09"]
+        st.started = now
+        r6 = row("Bed09")
+        st.started = now - ns.NEVER_GRACE_S - 1
+        r7 = row("Bed09")
+        st.started = now - ns.NEVER_GRACE_S - ns.ESCALATE_AFTER_S - 5
+        r8 = row("Bed09")
+        record("名單上沒心跳的床：寬限期內是等待連線",
+               r6 is not None and r6["display"] == "awaiting" and r6["offline"] is None,
+               "先開護理站、再開床邊是正常順序")
+        record("寬限期過了 → 從未上線，以告警呈現 ★",
+               r7["display"] == "never" and r7["offline"] is not None
+               and r8["offline"]["escalated"],
+               "以前從沒開機的床邊主機在護理站上根本不存在")
+        record("從未上線的床也能按已知悉",
+               st.ack_offline("Bed09", "護理師 A")["ok"]
+               and row("Bed09")["offline"]["acked"] is not None, "")
+        record("不在名單也沒心跳的床：拒絕",
+               st.ack_offline("Bed77", "護理師 A")["ok"] is False, "")
+
+    html = (Path(__file__).resolve().parents[1] / "src/station/dashboard.html"
+            ).read_text(encoding="utf-8")
+    record("離線不再跟無法判定共用灰色虛線框",
+           ".bed.s-unreliable,.bed.s-offline" not in html
+           and ".bed.s-offline,.bed.s-never{border:1.5px solid var(--alert)" in html,
+           "無法判定是看不清楚；離線是沒有人在看")
+    new = ["從未上線", "等待連線", "床邊主機從未連上", "確認床邊主機有開機、網址設定正確",
+           "護理站剛啟動，等待床邊主機", "床邊主機開機後會自動出現", "已知悉 · 去確認床邊主機"]
+    missing = [t for t in new if f'"{t}":' not in html]
+    record("新字串都有英文", not missing, f"缺 {missing}" if missing else f"{len(new)} 句")
+    return True
+
+
+def test_claims_english() -> bool:
+    section("23. 英文草稿的主張檢查 ★ 數字真實但放錯位置")
+
+    from src.station.records import check_claims
+    c = {"alerts": 5, "slow": 2, "fast": 3, "dismissed": 4, "unrel_min": 3}
+    good = ("5 alerts (2 gradual, 3 sudden); 4 watches, none escalated to an alert; "
+            "about 3 min with no reading (access-side arm not visible).")
+    record("翻譯後的正確英文通過", check_claims(good, c) == [], "")
+    record("英文的告警次數放錯被抓到 ★",
+           check_claims("3 alerts (2 gradual, 3 sudden).", c) != [],
+           "以前英文模式下這層完全不會觸發")
+    record("英文的無法判定分鐘數放錯被抓到",
+           check_claims("Access-side arm not visible for ~5 min.", c) != [], "")
+    record("時間不會被讀成次數 ★",
+           check_claims("10:42 Alert · 10:55 Alert · 5 alerts.", c) == [],
+           "「10:42 Alert」不是 42 次告警")
+    record("中文規則照常運作",
+           check_claims("告警 3 次（漸進 2、突發 3）", c) != [], "")
+    return True
+
+
+def test_bench_hardware() -> bool:
+    section("24. 硬體量測腳本 ★ 讀不到就記成讀不到，不補估計值")
+
+    bh = _load_script("bench_hardware")
+    record("百分位數", bh.pct(list(range(1, 101)), 50) == 50.5
+           and bh.pct([], 50) is None, "")
+
+    rd = bh.DeviceReader().bind()
+    record("沒有卡時溫度與功耗都是 None ★",
+           rd.temperature() is None and rd.power() is None
+           and rd.how["temperature"] is None and rd.note,
+           "不是 0，也不是估計值")
+
+    class T:
+        ts0_temperature = 61.5
+        ts1_temperature = 63.25
+    record("溫度解析：多個感測器取最高",
+           bh._temp_value(T()) == 63.25 and bh._temp_value(85.35) == 85.35
+           and bh._temp_value(object()) is None, "")
+
+    with tempfile.TemporaryDirectory() as td:
+        lf = Path(td) / "hailort.log"
+        lf.write_text("[HailoRT] [warning] Device x throttling state is now: THROTTLING_LIGHT\n",
+                      encoding="utf-8")
+        lw = bh.LogWatch()
+        lw.files = [lf]
+        lw.start()
+        with open(lf, "a", encoding="utf-8") as fh:
+            fh.write("[HailoRT] [warning] Device x throttling state is now: THROTTLING_HEAVY\n"
+                     "[HailoRT] [info] nothing\n")
+        got = lw.collect()
+        record("只算量測期間新增的節流警告",
+               got["throttling_count"] == 1 and "HEAVY" in got["throttling_lines"][0],
+               "開始前就在 log 裡的那行不算")
+
+    dump = Path(__file__).resolve().parents[1] / "results/clips/clip1.json"
+    if not dump.is_file():
+        record("故障注入（重播）", None, "沒有 results/clips/clip1.json")
+        return True
+    import copy
+    import threading
+    import yaml
+    base = yaml.safe_load((Path(__file__).resolve().parents[1] / "config/default.yaml"
+                           ).read_text(encoding="utf-8"))
+    cfg = copy.deepcopy(base)
+    cfg["inference"] = {"backend": "replay", "keypoints_json": str(dump),
+                        "target_fps": base["inference"].get("target_fps")}
+    for kind in ("soft", "hard"):
+        stop, fail = threading.Event(), threading.Event()
+        fail.set()                                   # 第一格就故障
+        s0 = bh.Stream(0, cfg, None, stop, fail, kind)
+        s1 = bh.Stream(1, cfg, None, stop)
+        s0.start(); s1.start()
+        s0.join(20); s1.join(60)
+        leaked = bh.release_leaked()
+        want = "crashed" if kind == "soft" else "died_holding_resources"
+        record(f"故障注入 {kind}：其他路不受影響",
+               s0.state == want and s1.error is None and s1.frames > 100
+               and not leaked,
+               f"第 0 路 {s0.state}　第 1 路 {s1.frames} 格")
+
+    r = bh._llm("http://127.0.0.1:9", "auto", 0, timeout=2.0)
+    record("switch：連不上 hailo-ollama 記成失敗，不補數字",
+           r["ok"] is False and "error" in r and "chars" not in r, r.get("error", "")[:40])
+    return True
+
+
+def test_continuity() -> bool:
+    section("25. 偵測不到人的細分 ★ 可能仍在床上，還是可能已離開床位")
+
+    # 為什麼有這一節：不可信影格裡 93% 是「偵測不到人」，而系統分不出床是空的
+    # 還是病人被蓋住。12/17 用時序連續性補上：消失前最後幾秒的軀幹位置。
+    from src.sink import BedStatus, validate_payload
+    from src.temporal.cause import (NO_PERSON, NO_PERSON_IN_BED, NO_PERSON_LEFT,
+                                    OCCLUDED, Continuity, label)
+    roi = {"x_min": .15, "y_min": .35, "x_max": .85, "y_max": .75}
+
+    def kps(x, y, c=.9):
+        k = [[0.0, 0.0, 0.0] for _ in range(17)]
+        for i in (5, 6, 11, 12):
+            k[i] = [x, y, c]
+        return k
+
+    def run(path, c=None):
+        c = c or Continuity(roi)
+        t = getattr(c, "_t", 0.0)
+        for x, y in path:
+            c.observe(t, kps(x, y), 1)
+            t += .1
+        c.observe(t, kps(0, 0, 0), 0)
+        c._t = t + .1
+        return c, c.refine(NO_PERSON)
+
+    _, a = run([(.5, .55)] * 30)
+    record("床區中間原地消失 → 可能仍在床上", a == NO_PERSON_IN_BED, "clip2、clip6 的樣子")
+    _, b = run([(.5 + .02 * i, .55) for i in range(25)])
+    record("移出床區後消失 → 可能已離開床位 ★", b == NO_PERSON_LEFT, "demo 結尾的樣子")
+    c0 = Continuity(roi)
+    c0.observe(0.0, kps(0, 0, 0), 0)
+    record("消失前沒有位置 → 無法判斷", c0.refine(NO_PERSON) == NO_PERSON,
+           "沒有資料就不猜")
+    _, d = run([(.62 + .0105 * i, .55) for i in range(21)])
+    _, e = run([(.83, .55)] * 21)
+    record("貼著邊界：往外移才算離開", d == NO_PERSON_LEFT and e == NO_PERSON,
+           "停在邊界上不動 → 無法判斷")
+    record("其他原因原樣回傳", Continuity(roi).refine(OCCLUDED) == OCCLUDED, "")
+    cc, first = run([(.5 + .02 * i, .55) for i in range(25)])
+    _, second = run([(.5, .55)] * 25, cc)
+    record("再看到人之後重新判斷", first == NO_PERSON_LEFT and second == NO_PERSON_IN_BED,
+           "上一段的判斷不延續到下一段")
+    nr = Continuity(None)
+    nr.observe(0.0, kps(.5, .5), 1)
+    nr.observe(.1, kps(0, 0, 0), 0)
+    record("沒有床區就不細分", nr.refine(NO_PERSON) == NO_PERSON and not nr.enabled, "")
+    record("標籤以觀測開頭",
+           label(NO_PERSON_IN_BED, "en").startswith("no person detected")
+           and label(NO_PERSON_LEFT).startswith("偵測不到人")
+           and "可能" in label(NO_PERSON_LEFT), "推論放後面，而且寫「可能」")
+
+    kw = dict(bed="Bed07", session="s", state="unreliable", baseline_ready=True,
+              subject_found=False, visibility=0.0, primary_value=float("nan"),
+              events_total=0, uptime_s=1.0)
+    p1 = BedStatus(**kw, cause=NO_PERSON_IN_BED).to_payload()
+    p0 = BedStatus(**kw).to_payload()
+    ok = True
+    try:
+        validate_payload(p1)
+    except Exception:
+        ok = False
+    record("心跳只在有原因時帶 cause",
+           ok and p1.get("cause") == NO_PERSON_IN_BED and "cause" not in p0,
+           "扁平字串，不是座標；平常的心跳一個位元組都不多")
+
+    ns = _load_script("nurse_station")
+    with tempfile.TemporaryDirectory() as td:
+        st = ns.Store(Path(td) / "l.jsonl", Path(td) / "r.jsonl")
+        hb = {"type": "status", "bed": "Bed07", "session": "s1", "state": "unreliable",
+              "visibility": 0.0, "uptime": 60, "cause": NO_PERSON_LEFT}
+        st.ingest(hb, 100)
+        c1 = next(b for b in st.snapshot()["beds"] if b["bed"] == "Bed07")["cause"]
+        st.ingest({**{k: v for k, v in hb.items() if k != "cause"}, "state": "normal"}, 100)
+        st.ingest({**{k: v for k, v in hb.items() if k != "cause"}}, 100)
+        c2 = next(b for b in st.snapshot()["beds"] if b["bed"] == "Bed07")["cause"]
+    record("護理站顯示原因，而且不留過期的原因 ★", c1 == NO_PERSON_LEFT and c2 is None,
+           "恢復正常的心跳沒帶 cause，update() 不會自己清掉")
+
+    html = (Path(__file__).resolve().parents[1] / "src/station/dashboard.html"
+            ).read_text(encoding="utf-8")
+    need = ["偵測不到人 · 可能仍在床上", "偵測不到人 · 可能已離開床位",
+            "最後看到時已移出床區 · 請確認病人位置"]
+    miss = [t for t in need if f'"{t}":' not in html]
+    record("護理站的新字串都有英文", not miss, f"缺 {miss}" if miss else "")
+
+    clips = Path(__file__).resolve().parents[1] / "results/clips"
+    if not (clips / "clip2.json").is_file() or not (clips / "demo.json").is_file():
+        record("兩支片的實際結果", None, "沒有 results/clips 的 dump")
+        return True
+    import copy
+    import yaml
+    from src.pipeline import Pipeline
+    base = yaml.safe_load((Path(__file__).resolve().parents[1] / "config/default.yaml"
+                           ).read_text(encoding="utf-8"))
+    got = {}
+    for clip in ("clip2", "demo"):
+        cfg = copy.deepcopy(base)
+        cfg["inference"] = {"backend": "replay", "keypoints_json": str(clips / f"{clip}.json"),
+                            "target_fps": base["inference"].get("target_fps")}
+        pipe = Pipeline(cfg, enable_sink=False, fps_hint=30.0)
+        for _ in pipe.run(None):
+            pass
+        n_ev = len(pipe.machine.confirmed_events()) + (
+            len(pipe.fast.confirmed_events()) if pipe.fast is not None else 0)
+        got[clip] = (n_ev, pipe.summary().get("cause_histogram") or {})
+        pipe.close()
+    c2h, dmh = got["clip2"][1], got["demo"][1]
+    record("clip2（蓋被沒離床）：396 格全是可能仍在床上",
+           c2h.get(NO_PERSON_IN_BED) == 396 and not c2h.get(NO_PERSON_LEFT)
+           and not c2h.get(NO_PERSON), f"{c2h}")
+    record("demo（結尾離床）：90 格可能已離開床位",
+           dmh.get(NO_PERSON_LEFT) == 90 and dmh.get(NO_PERSON_IN_BED) == 2, f"{dmh}")
+    record("告警數不變 ★", got["clip2"][0] == 0 and got["demo"][0] == 3,
+           "原因標籤不在告警路徑上；7 支片逐一比對見 results/cause_continuity/")
+    return True
+
+
+def test_handover() -> bool:
+    section("26. 交班摘要 ★ 範本隨時可用；AI 只在所有床都停止後")
+
+    ns = _load_script("nurse_station")
+    from src.station import handover as HO
+
+    class FakeLLM:
+        model_name = model = "fake"
+
+        def __init__(self, reply=None):
+            self.calls, self.reply = [], reply
+            self.lock = threading.Lock()
+
+        def resolve_model(self):
+            return "fake"
+
+        def chat(self, system, user, keep_alive=None):
+            self.calls.append(keep_alive)
+            return self.reply(user) if self.reply else user
+
+    with tempfile.TemporaryDirectory() as td:
+        st = ns.Store(Path(td) / "log.jsonl", Path(td) / "rec.jsonl")
+        now = time.time()
+        for bed, sid, state in (("Bed01", "s1", "normal"), ("Bed02", "s2", "unreliable"),
+                                ("Bed03", "s3", "normal")):
+            hb = {"type": "status", "bed": bed, "session": sid, "state": state,
+                  "value": 0.03, "visibility": 0.9, "uptime": 600}
+            if bed == "Bed02":
+                hb["cause"] = "no_person_in_bed"
+            st.ingest(hb, 120, at=now)
+        st.ingest({"type": "event", "bed": "Bed01", "session": "s1", "kind": "alert",
+                   "channel": "slow", "t_offset": 300.0, "peak": 0.2,
+                   "ts": ns._iso(now)}, 200, at=now)
+
+        h = st.handover()
+        zh = h["text_zh"]
+        record("範本：待處理排最前，未確認告警第一條",
+               zh.split("待處理\n")[1].startswith("・Bed 01 告警未確認"),
+               zh.split("待處理\n")[1].splitlines()[0])
+        record("範本：無法判定帶出原因（可能仍在床上）",
+               "Bed 02 目前無法判定（可能仍在床上）" in zh, "")
+        record("範本：中英文各一份，床位一致",
+               all(f"Bed 0{i}" in h["text_en"] for i in (1, 2, 3)), "")
+        record("範本不寫建議用語", "建議" not in zh, "只陳述狀態")
+        record("不到一分鐘不寫成 0 分", "未滿 1 分" in zh and "共 0 分" not in zh, "")
+
+        ok, why, _ = st.idle_for_ai()
+        record("還有床在監測 → 卡不讓給 LLM", ok is False and "3 床沒結束" in why, why[:40])
+
+        st.llm = FakeLLM()
+        r = st.handover_ai("zh")
+        d = st.draft("s1")
+        record("監測中按 AI 改寫 → 拒絕，而且完全沒呼叫 LLM ★",
+               r["status"] == "waiting" and st.llm.calls == [], r["status"])
+        record("監測中打開紀錄草稿 → 用範本，不呼叫 LLM ★",
+               d["llm"]["status"] == "fallback" and st.llm.calls == []
+               and "s1" not in st._llm_cache, "也不寫進快取，停止後再打開會正常起草")
+
+        st.ingest({"type": "session_end", "bed": "Bed03", "session": "s3"}, 80, at=now)
+        record("部分床結束仍然不行", st.idle_for_ai()[0] is False, "")
+
+        st.beds["Bed01"]["_seen"] = now - ns.OFFLINE_AFTER_S - 5
+        record("離線不算結束（網路斷了，床邊可能還在用卡）",
+               st.idle_for_ai()[0] is False, "")
+
+        for bed, sid in (("Bed01", "s1"), ("Bed02", "s2")):
+            st.ingest({"type": "session_end", "bed": bed, "session": sid}, 80, at=now)
+        time.sleep(0.3)                     # 最後一床結束會在背景起草紀錄
+        st.expected = ["Bed01", "Bed02", "Bed03", "Bed09"]
+        record("全部結束 → 可以改寫（名單上從沒上線的床不擋）",
+               st.idle_for_ai()[0] is True, "")
+
+        st.llm.calls.clear()
+        r = st.handover_ai("zh")
+        record("AI 改寫成功，呼叫時帶 keep_alive=0（用完讓出卡）★",
+               r["status"] == "ok" and st.llm.calls == [0], f"calls {st.llm.calls}")
+
+        st.llm = FakeLLM(lambda u: u + "\n另外 Bed 01 告警 7 次。")
+        r = st.handover_ai("zh")
+        record("改寫多出數字 → 退回範本", r["status"] == "fallback"
+               and r["text"] == st.handover()["text_zh"], r.get("reason_zh", "")[:30])
+        st.llm = FakeLLM(lambda u: u.replace("・Bed 03", "・"))
+        r = st.handover_ai("zh")
+        record("改寫漏掉床位 → 退回範本", r["status"] == "fallback", r.get("reason_zh", "")[:30])
+        st.llm = FakeLLM(lambda u: u + "\n建議 Bed 01 再評估。")
+        record("改寫加了建議用語 → 退回範本", st.handover_ai("zh")["status"] == "fallback", "")
+
+        def boom(u):
+            raise TimeoutError("timed out")
+        st.llm = FakeLLM(boom)
+        r = st.handover_ai("en")
+        record("LLM 逾時 → 範本照樣給", r["status"] == "fallback"
+               and r["text"].startswith("Handover"), "")
+
+    tmpl = "交班摘要 · 13:00\n・Bed 01 告警 1 次"
+    record("核對器：中文數字擋下", HO.check_rewrite("・Bed 01 告警一次", tmpl) is not None, "")
+    return True
+
+
+def test_local_llm() -> bool:
+    section("27. 本地 LLM ★ Hailo Python 介面、摘要新寫法、補充文字分欄")
+
+    from src.station import hailo_llm as H
+    from src.station import records as R
+
+    # ---- 接法 ----
+    record("輸出清理：結束符號與思考段落都拿掉",
+           H.clean_output("<think>先想一下 123</think>測試成功！<|im_end|>") == "測試成功！", "")
+    record("思考段落沒收尾（被字數上限截斷）也不會漏進輸出",
+           H.clean_output("好的。<think>還在想 45") == "好的。", "")
+    busy = RuntimeError("libhailort failed with error: 74 (HAILO_OUT_OF_PHYSICAL_DEVICES)")
+    record("錯誤 74 認得出是卡被占用", H._is_busy(busy) and not H._is_busy(RuntimeError("HEF 版本不符")), "")
+    c = H.HailoGenAIClient("no_such_dir/none.hef")
+    try:
+        c.chat("s", "u")
+        msg = ""
+    except RuntimeError as e:
+        msg = str(e)
+    record("找不到模型檔：講清楚，而且不會去碰卡", "找不到模型檔" in msg, msg[:40])
+
+    # ---- 一個床次：1 筆已確認的漸進告警、觀察 2 次、無法判定 3 分鐘 ----
+    start, dur = 1_700_000_000.0, 14520.0
+
+    def session(events):
+        return {"bed": "Bed03", "first": start, "last": start + dur, "events": events,
+                "end": {"duration": dur, "dismissed": 2}, "watch_eps": [], "unrel_eps": [],
+                "unreliable_n": int(3 * 60 / R.HEARTBEAT_S), "status_n": 2900, "pauses": 0}
+
+    one = [{"channel": "slow", "feature": "arm_displacement", "peak": 0.21, "duration": 18.0,
+            "eid": 1, "t_offset": 7860.0, "ack_after_s": 42, "ack_by": "護理師 A"}]
+    d = R.build_draft("s1", session(one), [])
+    t1 = d["alert_times"][0]
+    prompt = R.llm_prompt(d)
+
+    # ★ 舊版把範本寫好的那句摘要一起送給模型，模型就照抄。新版不送。
+    record("送給模型的內容不含範本寫好的摘要 ★", d["headline"] not in prompt
+           and "程式整理的摘要" not in prompt, f"{len(prompt)} 字")
+    record("每一筆告警時間都在事實清單裡", all(x in R.llm_facts(d) for x in d["alert_times"]), t1)
+    stray = R.fact_check(R.llm_facts(d), d["facts"])
+    record("事實清單的每個數字都對得回事件紀錄 ★", not stray, f"多出 {stray}" if stray else "")
+    record("不送床號、不送歷史比較", "Bed03" not in prompt and "前幾次" not in prompt, "")
+
+    # ★ 實機量到的失效模式：示範是 1 筆告警時，3 筆告警的場次只寫第 1 筆；
+    #   沒有告警的場次把示範的時間抄過來。示範要跟這一次同一個形狀、數字全部不同。
+    three = [dict(one[0], eid=i + 1, t_offset=1800.0 * (i + 1),
+                  **({} if i != 1 else {"ack_after_s": None})) for i in range(3)]
+    d3 = R.build_draft("s3", session(three), [])
+    sf3, so3 = R.llm_shot(d3)
+    record("示範的告警筆數跟這一次相同 ★", sf3.count("告警：") == 3 and "尚未確認" in sf3
+           and "共 3 次告警" in so3, sf3.splitlines()[0])
+    clash = [x for x in R.numbers_in(sf3 + so3) if x in d3["facts"] and x != "3"]
+    record("示範的數字都不在這一次的事實裡（抄了會被擋）★", not clash, f"撞到 {clash}" if clash else "")
+    sf0, so0 = R.llm_shot(R.build_draft("s0", session([]), []))
+    record("沒有告警的場次：示範也是沒有告警", so0.startswith("本次未告警") and "告警：" not in sf0, so0[:20])
+    own = R.build_draft("s9", session(three), [])
+    real = R._sentences(own["alerts_detail"], own["claims"]["dismissed"], own["claims"]["unrel_min"])
+    why = R.check_llm_text(real, own["facts"], own["claims"], own["alert_times"], R.llm_limits(own)[0])
+    record("照示範的句型寫這一次的事實 → 通過核對 ★", why is None, why or f"{len(real)} 字")
+
+    good = f"{t1} 發生 1 次告警，持續 18 秒，護理師於 42 秒後確認。另有 2 次觀察未升級為告警，約 3 分鐘無法判定。"
+
+    def rewrite(reply):
+        return R.llm_rewrite(d, H.MockLLMClient(lambda s, u: reply), wait_s=0.0)
+
+    r = rewrite(good + "<|im_end|>")
+    record("照規則寫的兩句可以採用", r["status"] == "ok" and r["text"] == good, r.get("reason", ""))
+    r = rewrite("本次治療有 1 次告警，持續 18 秒，42 秒後確認。")
+    record("漏掉告警時間 → 退回範本 ★", r["status"] == "fallback" and "漏掉告警時間" in r["reason"], r.get("reason", ""))
+    for word, text in (("及時", good + "處理及時。"), ("穩定", good.replace("。另有", "，系統運作穩定。另有")),
+                       ("未造成", good + "未造成重大影響。")):
+        r = rewrite(text)
+        record(f"自己加的評價「{word}」→ 退回範本 ★", r["status"] == "fallback" and word in r["reason"], r.get("reason", ""))
+    r = rewrite("09:20 發生 1 次告警，持續 12 秒。")
+    record("把示範裡的數字抄過來 → 退回範本", r["status"] == "fallback", r.get("reason", "")[:30])
+    r = rewrite(f"{t1} 發生 1 次告警，持續 18 秒，護理師於 42 秒後確認。")
+    record("漏掉觀察與無法判定 → 退回範本", r["status"] == "fallback" and "漏掉" in r["reason"], r.get("reason", ""))
+    d0 = R.build_draft("s0", session([]), [])
+    r0 = R.llm_rewrite(d0, H.MockLLMClient(lambda s, u: "治療過程中沒有特別的狀況。"), wait_s=0.0)
+    record("沒有數字的空話 → 退回範本 ★", r0["status"] == "fallback", r0.get("reason", ""))
+    r = rewrite(R.llm_facts(d))
+    record("把輸入照抄回來 → 退回範本 ★", r["status"] == "fallback" and "照抄" in r["reason"], r.get("reason", ""))
+
+    # 告警多的場次：上限跟著放寬，否則「每筆時間都要寫」跟「字數上限」會互相打架
+    many = [dict(one[0], eid=i + 1, t_offset=1800.0 * (i + 1)) for i in range(6)]
+    dm = R.build_draft("s2", session(many), [])
+    record("6 筆告警：字數與 token 上限跟著放寬",
+           R.llm_limits(dm)[0] > R.llm_limits(d)[0] and R.llm_limits(dm)[1] > R.llm_limits(d)[1],
+           f"{R.llm_limits(d)} → {R.llm_limits(dm)}")
+
+    # ---- 卡被占用 ----
+    class Busy(H.MockLLMClient):
+        def __init__(self, fail_times, reply):
+            super().__init__(reply)
+            self.left = fail_times
+
+        def chat(self, system, user, keep_alive=None, max_tokens=None):
+            if self.left > 0:
+                self.left -= 1
+                raise H.DeviceBusy("UGen300 正被別的程式使用")
+            return super().chat(system, user, keep_alive, max_tokens)
+
+    real_sleep, R.time.sleep = R.time.sleep, lambda s: None
+    try:
+        r = R.llm_rewrite(d, Busy(2, lambda s, u: good), wait_s=60.0)
+        record("卡被占用 → 等一下再試，空出來就起草 ★", r["status"] == "ok", r.get("reason", ""))
+        r = R.llm_rewrite(d, Busy(10 ** 6, lambda s, u: good), wait_s=0.0)
+        record("卡一直被占用 → 退回範本並寫明原因", r["status"] == "fallback" and "UGen300" in r["reason"], r.get("reason", ""))
+    finally:
+        R.time.sleep = real_sleep
+
+    # ---- 補充文字分欄 ----
+    note = "病人說右手有點麻，已重新固定膠帶，固定後病人說比較不麻了。"
+    segs = R.split_note(note)
+    record("切段：每一段都是原文的連續片段", len(segs) == 3 and all(x in note for x in segs), " / ".join(segs))
+    record("代號解析：單一個合法字母才算數",
+           R.parse_note_label(" s \n") == "S" and R.parse_note_label("A。") == "A"
+           and R.parse_note_label("SAR") is None and R.parse_note_label("X") is None, "")
+    record("模型回一句話而不是代號 → 不算數 ★", R.parse_note_label("病人狀況穩定") is None, "")
+
+    # ★ 實機量到的失效模式：示範答案是 SAR 時，模型不管內容都回 SAR。
+    #   現在一段一個請求、四類示範各兩則 —— 沒有哪個答案可以整串照抄。
+    labs = [lab for _, lab in R.NOTE_SHOTS]
+    record("示範四類各兩則，沒有單一的「示範答案」★",
+           all(labs.count(k) == 2 for k in "SARO") and len(set(labs[:4])) == 4, "".join(labs))
+    req = R.note_request(segs[1])
+    record("一段一個請求，補充文字的其他段不在裡面",
+           req[-1] == ("user", f"文字：{segs[1]}") and segs[0] not in str(req), f"{len(req)} 則訊息")
+
+    by_seg = {segs[0]: "S", segs[1]: "A<|im_end|>", segs[2]: " R "}
+
+    def seg_reply(system, user):
+        return by_seg[user.rsplit("文字：", 1)[-1].split("\n")[0]]
+
+    mk1 = H.MockLLMClient(seg_reply)
+    r = R.classify_note(note, mk1)
+    record("分欄成功", r["status"] == "ok" and r["fields"]["complaint"] == segs[0]
+           and r["fields"]["actions"] == segs[1] and r["fields"]["response"] == segs[2], str(r.get("labels")))
+    record("三段 = 三個請求，一次載入", len(mk1.calls) == 3 and len(mk1.last["each_s"]) == 3, "")
+    joined = "".join(r["fields"].values()) if r["status"] == "ok" else ""
+    record("欄位裡的字全部是護理師的原文 ★", bool(joined) and all(ch in note + "；" for ch in joined), "")
+    r = R.classify_note(note, H.MockLLMClient(lambda s, u: "病人狀況穩定，未造成重大影響。"))
+    record("模型自己寫句子 → 整筆不採用，沒有任何欄位 ★", r["status"] == "fallback" and "fields" not in r, r.get("reason", ""))
+    r = R.classify_note(note, H.MockLLMClient(lambda s, u: "A" if "膠帶" in u.rsplit("文字：", 1)[-1] else "我覺得是主訴"))
+    record("只有一段答得出代號 → 其餘放「其他」，原文都還在 ★",
+           r["status"] == "ok" and r["labels"] == "OAO" and r["unsure"] == [0, 2]
+           and r["fields"]["other"] == segs[0] + "；" + segs[2], str(r.get("labels")))
+    r = R.classify_note(note, mk1, variant="inline")
+    record("另一種示範寫法（同一則訊息）也走得通", r["status"] == "ok" and r["labels"] == "SAR", "")
+    r = R.classify_note("。" * 3, H.MockLLMClient(lambda s, u: "S"))
+    record("沒有內容 → 不呼叫模型", r["status"] == "fallback", r.get("reason", ""))
+    mk = H.MockLLMClient(H.mock_reply)
+    r = R.classify_note(note, mk)
+    record("--llm mock 的假模型回得出合格的代號（排練用）", r["status"] == "ok", str(r.get("labels") or r.get("reason")))
+
+    # ---- 護理站 ----
+    ns = _load_script("nurse_station")
+    with tempfile.TemporaryDirectory() as td:
+        st = ns.Store(Path(td) / "log.jsonl", Path(td) / "rec.jsonl")
+        st.llm = H.MockLLMClient(lambda s, u: seg_reply(s, u) if s == R.NOTE_SYSTEM else good)
+        now = time.time()
+        for bed, sid in (("Bed01", "a1"), ("Bed02", "a2")):
+            st.ingest({"type": "status", "bed": bed, "session": sid, "state": "normal",
+                       "value": 0.03, "visibility": 0.9, "uptime": 600}, 120, at=now)
+        st.ingest({"type": "session_end", "bed": "Bed01", "session": "a1"}, 80, at=now)
+        time.sleep(0.2)
+        st.llm.calls.clear()
+        r = st.classify("a1", note)
+        record("還有床在監測 → 不分欄，而且完全沒呼叫 LLM ★",
+               r["ok"] is False and r["status"] == "waiting" and not st.llm.calls, r.get("reason", "")[:30])
+        st.ingest({"type": "session_end", "bed": "Bed02", "session": "a2"}, 80, at=now)
+        time.sleep(0.3)
+        r = st.classify("a1", note)
+        record("所有床結束 → 分欄", r["ok"] is True and r["fields"]["actions"] == segs[1], "")
+        log_text = (Path(td) / "log.jsonl").read_text(encoding="utf-8")
+        record("護理站的紀錄檔不留護理師打的原文", "llm_note" in log_text and segs[1] not in log_text, "")
+        f = r["fields"]
+        ok = st.sign("a1", st.draft("a1", start_llm=False)["headline"], f["actions"], f["complaint"],
+                     "護理師 A", f["response"], f["other"], r["model"])["ok"]
+        rec = json.loads((Path(td) / "rec.jsonl").read_text(encoding="utf-8").splitlines()[-1])
+        record("簽核的紀錄分三欄，並記下是哪個模型分的 ★", ok and rec["response"] == segs[2]
+               and rec["complaint"] == segs[0] and rec["supplement_sorted_by"] == "mock", "")
+        ok = st.sign("a2", "x", "整段補充", "", "護理師 A")["ok"]
+        rec = json.loads((Path(td) / "rec.jsonl").read_text(encoding="utf-8").splitlines()[-1])
+        record("沒分欄照舊可以簽核（舊的呼叫方式不變）", ok and rec["actions"] == "整段補充"
+               and rec["supplement_sorted_by"] == "", "")
+
+    html = (Path(__file__).resolve().parents[1] / "src/station/dashboard.html").read_text(encoding="utf-8")
+    need = ["✦ AI 分欄", "AI 分欄中…", "取消分欄", "病人主訴", "護理處置", "處置後反應",
+            "先在上面打補充內容"]
+    miss = [x for x in need if f'"{x}":' not in html]
+    record("護理站的新字串都有英文", not miss, f"缺 {miss}" if miss else f"{len(need)} 句")
+    return True
+
+
 def main() -> None:
     print("=" * 62)
     print("  DialySight 自我測試 — 不需要影片，不需要硬體")
@@ -1533,7 +2229,9 @@ def main() -> None:
               test_render, test_report, test_records, test_cause,
               test_subject_wiring, test_arm_vector, test_shared_vdevice,
               test_pacing, test_rate_audit, test_luma_path,
-              test_clip_resolution]
+              test_clip_resolution, test_station_link, test_offline_alarm,
+              test_claims_english, test_bench_hardware, test_continuity,
+              test_handover, test_local_llm]
     all_ok = True
     for fn in checks:
         try:

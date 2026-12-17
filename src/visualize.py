@@ -79,39 +79,143 @@ def _mix(a, b, t: float) -> tuple[int, int, int]:
     return tuple(int(round(x * (1 - t) + y * t)) for x, y in zip(a, b))
 
 
-C = {
-    "bg": _bgr("18202B"),
-    "panel": _bgr("212B38"),
-    "raised": _bgr("2A3544"),
-    "line": _bgr("2E3A48"),
-    "text": _bgr("E8ECF1"),
-    "muted": _bgr("9AA6B4"),
-    "dim": _bgr("7D8896"),
-    "teal": _bgr("5FBF8F"),
-    "teal_dim": _bgr("2C4A3B"),
-    "amber": _bgr("F5B547"),
-    "red": _bgr("E5534B"),
-    "unrel": _bgr("A3ACB8"),
-    "cool": _bgr("8FD3AE"),
-    "base": _bgr("7FA6D6"),
-    "ghost": _bgr("8D98A6"),
-    "white": (255, 255, 255),
+# 三套色票。差別只在「家具」的亮度與色溫，**狀態色不跟著調暗**。
+#
+# 設計原則：調暗家具，不調暗警報。
+#
+#   夜視模式最直覺的做法是把整個畫面染紅（航空、天文的紅光慣例），但在這裡
+#   是錯的 —— 紅色是 alert 的顏色，底色染紅就把警報的辨識通道吃掉了；同理
+#   底色染琥珀會吃掉 watching。所以 night 的底走**暖中性**低亮度：濾掉藍光
+#   （短波對褪黑激素的影響最強，而床邊螢幕離睡著的病人不到一公尺），但不去
+#   搶狀態色的位置。alert 與 watching 在三套色票裡都維持全飽和，靠亮度差跟
+#   底色拉開，不是靠色相。
+#
+#   day   白天／示範：原本的配色，不動。
+#   dim   病室調暗、護理師仍要讀色碼時用。
+#   night 床邊緊鄰睡著的病人時用，整體發光量最低。
+THEMES = {
+    # 白底版。給投影片、列印，以及光線很亮的診間 —— 深色面板投到白底簡報上
+    # 會像一塊補丁，而日照強的房間裡深色面板反光看不清。
+    #
+    # ★ 這一套的狀態色全部**加深**，不是把深色版反過來。理由是同一個數字
+    #   同時決定兩件事：
+    #     1. 狀態色當文字畫在白面板上      → 要夠深才讀得到
+    #     2. 填滿的狀態膠囊上壓白色去背字  → 要夠深白字才讀得到
+    #   「X 對白色的對比」這個值兩邊是同一個，所以把每個狀態色對白色拉到
+    #   4.5 以上，兩種用法就同時成立。
+    #
+    #   琥珀特別明顯：深色版的 F5B547 對白只有 2.4，在白底上等於看不見，
+    #   所以這裡用深琥珀 9A5B00（跟護理站亮色主題的 --watch-ink 同一個值）。
+    #   cooldown 也不能只是「比 normal 淺的綠」—— 白底上淺就是糊，改成
+    #   藍綠，用色相而不是明度跟 normal 分開。
+    #
+    #   色語言刻意跟護理站的亮色主題對齊，兩個畫面放在同一頁簡報上才像
+    #   同一套系統。
+    "light": {
+        "bg": "F3F4F6", "panel": "FFFFFF", "raised": "F5F7FA", "line": "E3E6EA",
+        "text": "15191E", "muted": "5A6370", "dim": "79828F",
+        "teal": "2A7F4F", "teal_dim": "DCEFE4", "amber": "7E6B0A",
+        "red": "C92F27", "unrel": "6B7280", "cool": "1A8A72",
+        "base": "1F5C99", "ghost": "A6AEB9",
+    },
+    "day": {
+        "bg": "18202B", "panel": "212B38", "raised": "2A3544", "line": "2E3A48",
+        "text": "E8ECF1", "muted": "9AA6B4", "dim": "7D8896",
+        "teal": "5FBF8F", "teal_dim": "2C4A3B", "amber": "F5B547",
+        "red": "E5534B", "unrel": "A3ACB8", "cool": "8FD3AE",
+        "base": "7FA6D6", "ghost": "8D98A6",
+    },
+    "dim": {
+        "bg": "0E131A", "panel": "141B24", "raised": "1B242F", "line": "1F2935",
+        "text": "B9C3CF", "muted": "7C8692", "dim": "5E6874",
+        "teal": "4FA87B", "teal_dim": "19291F", "amber": "F0A930",
+        "red": "E5473D", "unrel": "8A939F", "cool": "76B894",
+        "base": "6B8EBB", "ghost": "737D8A",
+    },
+    "night": {
+        "bg": "120F0C", "panel": "1A1614", "raised": "231E1A", "line": "2B2521",
+        "text": "D8CFC6", "muted": "8A807A", "dim": "6B625C",
+        # green 而不是 teal —— 同樣的語意，少掉藍色成分
+        "teal": "5FA86B", "teal_dim": "1E2A1C", "amber": "F0A82E",
+        "red": "E5443A", "unrel": "95897F", "cool": "86B88C",
+        # ★ baseline 留著藍調，不跟著暖色走。試過改成暖褐（B08A5A）去藍，
+        #   結果它往 watching 的琥珀靠過去，兩者的 ΔE2000 從 45.3 掉到 16.1。
+        #   baseline 只是開頭 30 秒的一條細長條，去它的藍省不到什麼發光量，
+        #   卻要賠上一個狀態的辨識度 —— 不划算。
+        "base": "6F7FA0", "ghost": "7A6F67",
+    },
 }
 
-# ★ unreliable 用灰色加斜線，不用綠色 —— 它的意思是「看不到」，不是「沒事」。
-#   跟護理站的「無法判定 = 灰色虛線框」一致。
-MODE_COLOR = {
-    "normal": C["teal"], "watching": C["amber"], "alert": C["red"],
-    "cooldown": C["cool"], "unreliable": C["unrel"], "baseline": C["base"],
-}
+DEFAULT_THEME = "day"
 
-# 時間軸色帶：正常的時段要安靜，有狀況的時段才跳出來
-RUN_COLOR = {
-    "normal": C["teal_dim"], "watching": C["amber"], "alert": C["red"],
-    "cooldown": _mix(C["cool"], C["panel"], .45),
-    "unreliable": _mix(C["unrel"], C["panel"], .6),
-    "baseline": _mix(C["base"], C["panel"], .55),
-}
+# 活的色票。所有畫圖的地方都讀這一份，apply_theme() 就地換內容，
+# 所以 C["bg"] 這些呼叫點一個都不用改。
+C: dict[str, tuple[int, int, int]] = {}
+MODE_COLOR: dict[str, tuple[int, int, int]] = {}
+RUN_COLOR: dict[str, tuple[int, int, int]] = {}
+
+
+def quiet(color, t: float = .45):
+    """把顏色調安靜，但不要調到看不見。
+
+    原本到處寫 _mix(color, C["bg"], .45) —— 顏色往背景混，深色主題下是
+    往暗處混，顏色變沉但還飽和，讀得到。白底主題下同一行就是往白處混，
+    直接把顏色洗掉：未啟用的狀態膠囊標籤對比只剩 2.3。
+
+    所以混多少要看主題。白底時往背景混得少，剩下的用往文字色混補回來，
+    讓它變「沉」而不是變「淡」。深色主題的結果跟以前逐位元相同。
+    """
+    if not _LIGHT:
+        return _mix(color, C["bg"], t)
+    return _mix(_mix(color, C["bg"], t * .45), C["text"], t * .30)
+
+
+def _is_light(palette: dict) -> bool:
+    """背景比文字亮 → 這是一套亮色主題。"""
+    def lum(bgr):
+        b, g, r = (v / 255 for v in bgr)
+        f = lambda c: c / 12.92 if c <= .04045 else ((c + .055) / 1.055) ** 2.4
+        return .2126 * f(r) + .7152 * f(g) + .0722 * f(b)
+    return lum(palette["bg"]) > lum(palette["text"])
+
+
+_LIGHT = False
+
+
+def apply_theme(name: str = DEFAULT_THEME) -> str:
+    """把某一套色票套進 C / MODE_COLOR / RUN_COLOR（就地改，不換物件）。"""
+    if name not in THEMES:
+        raise ValueError(f"theme must be one of {sorted(THEMES)}, got {name!r}")
+
+    # ★ 就地改而不是重新指派。模組載入時 from .visualize import C 的呼叫端
+    #   抓到的是同一個 dict；重新指派會讓它們留在舊色票上，畫出半套主題。
+    C.clear()
+    C.update({k: _bgr(v) for k, v in THEMES[name].items()})
+    C["white"] = (255, 255, 255)
+
+    global _LIGHT
+    _LIGHT = _is_light(C)
+
+    # ★ unreliable 用灰色加斜線，不用綠色 —— 它的意思是「看不到」，不是「沒事」。
+    #   跟護理站的「無法判定 = 灰色虛線框」一致。
+    MODE_COLOR.clear()
+    MODE_COLOR.update({
+        "normal": C["teal"], "watching": C["amber"], "alert": C["red"],
+        "cooldown": C["cool"], "unreliable": C["unrel"], "baseline": C["base"],
+    })
+
+    # 時間軸色帶：正常的時段要安靜，有狀況的時段才跳出來
+    RUN_COLOR.clear()
+    RUN_COLOR.update({
+        "normal": C["teal_dim"], "watching": C["amber"], "alert": C["red"],
+        "cooldown": _mix(C["cool"], C["panel"], .45),
+        "unreliable": _mix(C["unrel"], C["panel"], .6),
+        "baseline": _mix(C["base"], C["panel"], .55),
+    })
+    return name
+
+
+apply_theme(DEFAULT_THEME)
 
 
 # --------------------------------------------------------------------------
@@ -128,6 +232,12 @@ T = {
     "light_high": ("Overexposed", "畫面過亮"),
     "no_video": ("No video", "無影像"),
     "local": ("Video stays on device", "影像僅本機處理"),
+    # 護理站連線。不用 ✓ ✗ 之類的符號 —— 中文字型堆疊不一定有那些字形，
+    # 畫出來會是方塊。狀態靠圓點的顏色表達。
+    "st_ok": ("Station linked · {n} sent", "護理站已連線 · 已送 {n} 筆"),
+    "st_wait": ("Station connecting", "護理站連線中"),
+    "st_down": ("Station offline · {n} queued", "護理站未連線 · 待送 {n} 筆"),
+    "st_chip": ("Station offline", "護理站未連線"),
     "live": ("LIVE", "LIVE"),
     "pose_conf": ("Pose conf {v:.2f}", "姿態信心 {v:.2f}"),
     "roi": ("Monitoring ROI", "監測範圍 ROI"),
@@ -204,7 +314,7 @@ T = {
     # proc = 牆鐘算繪速率（真實時間的每秒幾格）
     # 兩者不同量綱，所以各自標名字 —— 見 DemoRenderer.__init__ 的說明
     "fps2": ("in {i:.0f} · proc {p:.0f} FPS", "輸入 {i:.0f} · 處理 {p:.0f} FPS"),
-    "keys": ("L language · Q quit", "L 切換語言 · Q 離開"),
+    "keys": ("L language · N brightness · Q quit", "L 語言 · N 亮度 · Q 離開"),
     "cmp_title": ("Same video · same input", "同一段影片 · 同一份輸入"),
     "cmp_base": ("Single threshold (control)", "單一閾值（對照組）"),
     "cmp_ours": ("DialySight temporal layer", "DialySight 時序層"),
@@ -578,6 +688,7 @@ class LayoutConfig:
     show_roi_overlay: bool = False
     debug: bool = False
     language: str = "zh"               # zh | en，執行中按 L 切換
+    theme: str = DEFAULT_THEME         # light | day | dim | night，按 N 循環
     # 以下由 layout_from_config() 從 config 其他區塊帶入
     wrist_side: str = "right"
     roi: Optional[Sequence[float]] = None        # (x_min, y_min, x_max, y_max)，0–1
@@ -668,6 +779,9 @@ class DemoRenderer:
             maxlen=max(2, int(self.L.curve_span_s * 60)))
         self._timeline_events: list[tuple[float, str]] = []
         self._event_count = 0
+        # 回傳 sink.station_link() 結果的函式。沒設（例如 --no-sink 的截圖與
+        # 錄影）就什麼都不畫，既有的畫面一個像素都不變。
+        self.link_fn = None
         self._start_time: Optional[float] = None
         self._above_since: Optional[float] = None
         self._mode = "normal"
@@ -688,6 +802,23 @@ class DemoRenderer:
         self._cpu_t = 0.0
         self.language = "en"
         self.set_language(self.L.language)
+        self.theme = DEFAULT_THEME
+        self.set_theme(self.L.theme)
+
+    # -- 護理站連線 -----------------------------------------------------
+
+    def set_station_link(self, fn) -> None:
+        """fn() 回傳 sink.station_link(...) 的結果。"""
+        self.link_fn = fn
+
+    def _link(self) -> dict | None:
+        if self.link_fn is None:
+            return None
+        try:
+            return self.link_fn()
+        except Exception:
+            # 畫面上的輔助資訊。讀不到就不畫，不能讓算繪因此中斷。
+            return None
 
     # -- 語言 -----------------------------------------------------------
 
@@ -700,6 +831,22 @@ class DemoRenderer:
 
     def toggle_language(self) -> str:
         return self.set_language("zh" if self.language == "en" else "en")
+
+    # -- 主題 -----------------------------------------------------------
+
+    def set_theme(self, theme: str) -> str:
+        """換色票。色票是模組層的，所以這同時影響之後畫的每一格。"""
+        self.theme = apply_theme(theme)
+        return self.theme
+
+    def cycle_theme(self) -> str:
+        """亮度階梯，一顆鍵循環：白 → 深 → 更暗 → 夜視。
+
+        現場只有一顆鍵可按，不要做成選單。順序照亮度排，按下去才有
+        「往暗走」的直覺。
+        """
+        order = ("light", "day", "dim", "night")
+        return self.set_theme(order[(order.index(self.theme) + 1) % len(order)])
 
     def _t(self, key: str, **values) -> str:
         en, zh = T[key]
@@ -903,7 +1050,7 @@ class DemoRenderer:
                 p.text(label, (x + pw // 2, 28), C["bg"], 12, "bold", "mm")
             else:
                 rrect_alpha(img, box, 13, color, .40, 1)
-                p.text(label, (x + pw // 2, 28), _mix(color, C["bg"], .45), 12, "bold", "mm")
+                p.text(label, (x + pw // 2, 28), quiet(color), 12, "bold", "mm")
             x += pw
             if i < 2:
                 cv2.line(img, (x + 5, 28), (x + 17, 28), C["line"], 1, cv2.LINE_AA)
@@ -925,14 +1072,21 @@ class DemoRenderer:
         found = (obs.meta.get("subject_found", True) if obs.meta else True) and any(
             kp.is_valid for kp in obs.keypoints)
         cam = ("cam_ok", C["teal"]) if found else ("cam_lost", C["amber"])
-        for key, color in (("local", C["teal"]), light, cam):
+        chips = [("local", C["teal"]), light, cam]
+        link = self._link()
+        if link and link.get("state") == "down":
+            # ★ 排第一個（最右邊）。空間不夠時被擠掉的是後面的晶片，
+            #   而「告警送不到護理站」比亮度或隱私說明重要。
+            # 斷線時的順序：最先被擠掉的是隱私說明，不是相機狀態。
+            chips = [("st_chip", C["red"]), cam, light, ("local", C["teal"])]
+        for key, color in chips:
             text = self._t(key)
             cw = p.width(text, 12) + 32
             if rx - cw < x + 12:
                 break
             box = (rx - cw, 15, rx, 41)
             rrect(img, box, 13, C["raised"])
-            rrect(img, box, 13, C["line"], 1)
+            rrect(img, box, 13, C["red"] if key == "st_chip" else C["line"], 1)
             cv2.circle(img, (box[0] + 14, 28), 3, color, -1, cv2.LINE_AA)
             p.text(text, (box[0] + 23, 28), C["text"], 12, "sans", "lm")
             rx -= cw + 8
@@ -1114,7 +1268,7 @@ class DemoRenderer:
         by = min(max(cy + 6, y0 + 50), y1 - bh - 48)
         box = (bx, by, bx + bw, by + bh)
         rrect_alpha(p.img, box, 10, C["bg"], .84)
-        rrect(p.img, box, 10, _mix(color, C["bg"], .25), 1)
+        rrect(p.img, box, 10, quiet(color, .25), 1)
         p.text(label, (bx + 13, by + 21), C["muted"], 12)
         p.text(val, (bx + 13, by + 46), color, 22, "mono_bold")
 
@@ -1417,8 +1571,19 @@ class DemoRenderer:
             cx += p.width(s, 12, "mono") + 18
         keys = self._t("keys")
         p.text(keys, (x1 - 18, dy), C["dim"], 12, "sans", "rm")
-        p.text(self._t("events_n", n=self._event_count),
-               (x1 - 18 - p.width(keys, 12) - 24, dy), C["muted"], 12, "sans", "rm")
+        ev = self._t("events_n", n=self._event_count)
+        ex = x1 - 18 - p.width(keys, 12) - 24
+        p.text(ev, (ex, dy), C["muted"], 12, "sans", "rm")
+        link = self._link()
+        if link:
+            st = link.get("state")
+            text, col, tcol = {
+                "ok": (self._t("st_ok", n=link.get("sent", 0)), C["teal"], C["muted"]),
+                "down": (self._t("st_down", n=link.get("pending", 0)), C["red"], C["red"]),
+            }.get(st, (self._t("st_wait"), C["amber"], C["muted"]))
+            lx = ex - p.width(ev, 12) - 24
+            p.text(text, (lx, dy), tcol, 12, "sans", "rm")
+            cv2.circle(img, (lx - p.width(text, 12) - 9, dy), 3, col, -1, cv2.LINE_AA)
 
 
 # --------------------------------------------------------------------------

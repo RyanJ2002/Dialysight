@@ -99,7 +99,7 @@ def _dur(mp4: Path) -> float:
 
 
 def bedside(key: str, files: dict, clips_dir: Path, out_dir: Path,
-            hef: str | None) -> Path | None:
+            hef: str | None, theme: str = "day") -> Path | None:
     video = clips_dir / files[key]
     if not video.is_file():
         print(f"      ✗ 找不到 {video}")
@@ -108,7 +108,7 @@ def bedside(key: str, files: dict, clips_dir: Path, out_dir: Path,
     print(f"      算繪中（hailo）…")
     cmd = [sys.executable, str(ROOT / "scripts" / "run_demo.py"),
            "--video", str(video), "--backend", "hailo",
-           "--out", str(out), "--no-sink"]
+           "--out", str(out), "--no-sink", "--theme", theme]
     if hef:
         cmd += ["--hef", hef]
     stdout = _run(cmd, "run_demo")
@@ -124,7 +124,7 @@ def bedside(key: str, files: dict, clips_dir: Path, out_dir: Path,
 
 
 def compare(key: str, files: dict, clips_dir: Path, kp_dir: Path,
-            out_dir: Path) -> Path | None:
+            out_dir: Path, theme: str = "day") -> Path | None:
     video = clips_dir / files[key]
     kp = kp_dir / f"{key}.json"
     if not video.is_file() or not kp.is_file():
@@ -134,14 +134,15 @@ def compare(key: str, files: dict, clips_dir: Path, kp_dir: Path,
     out = out_dir / f"compare_{key}.mp4"
     print(f"      算繪中（replay 同一份關鍵點）…")
     _run([sys.executable, str(ROOT / "scripts" / "run_comparison.py"),
-          "--video", str(video), "--keypoints", str(kp), "--out", str(out)],
+          "--video", str(video), "--keypoints", str(kp), "--out", str(out),
+          "--theme", theme],
          "run_comparison")
     print(f"      ✓ {out.name}　{_dur(out):.1f} 秒")
     return out
 
 
 def station(port: int, out_dir: Path, timeout: float,
-            lang: str = "zh") -> Path | None:
+            lang: str = "zh", theme: str = "day") -> Path | None:
     """錄一段護理站操作：告警 → 點開 → 確認處理 → 紀錄簽核。
 
     lang="en" 需要先套用英文模式（佳彣的 add_english_mode.py）。
@@ -159,7 +160,8 @@ def station(port: int, out_dir: Path, timeout: float,
         print("        .venv\\Scripts\\activate && pip install playwright")
         return None
 
-    env = {**os.environ, "DIALYSIGHT_LANG": lang}
+    env = {**os.environ, "DIALYSIGHT_LANG": lang,
+           "DIALYSIGHT_THEME": theme}
     srv = subprocess.Popen(
         [sys.executable, str(ROOT / "scripts" / "nurse_station.py"),
          "--port", str(port), "--demo"],
@@ -192,7 +194,7 @@ def station(port: int, out_dir: Path, timeout: float,
                 record_video_dir=str(raw),
                 record_video_size={"width": 1600, "height": 900})
             page = ctx.new_page()
-            page.goto(f"http://127.0.0.1:{port}/?lang={lang}",
+            page.goto(f"http://127.0.0.1:{port}/?lang={lang}&theme={theme}",
                       wait_until="networkidle")
 
             def beat(sec: float, say: str) -> None:
@@ -344,6 +346,10 @@ def main() -> None:
     ap.add_argument("--port", type=int, default=8422)
     ap.add_argument("--hef", default=None)
     ap.add_argument("--timeout", type=float, default=180.0)
+    ap.add_argument("--theme", choices=["light", "day", "dim", "night"],
+                    default="day",
+                    help="色票，床邊與護理站一起套。light＝白底，"
+                         "night 用來錄「夜班的樣子」。")
     ap.add_argument("--lang", choices=["zh", "en", "both"], default="both",
                     help="護理站錄影的語言。en 需要先套用英文模式"
                          "（add_english_mode.py）。預設兩種都錄 —— 多一趟"
@@ -366,7 +372,7 @@ def main() -> None:
                 print(f"[bedside_{key}] ✗ 不認得這個素材名稱")
                 continue
             print(f"[bedside_{key}] {files[key]} —— {WHY.get(key, '')}")
-            if bedside(key, files, clips_dir, out_dir, args.hef):
+            if bedside(key, files, clips_dir, out_dir, args.hef, args.theme):
                 made.append(f"bedside_{key}")
             print()
 
@@ -375,7 +381,7 @@ def main() -> None:
             if key not in files:
                 continue
             print(f"[compare_{key}] 單閾值 vs DialySight —— {WHY.get(key, '')}")
-            if compare(key, files, clips_dir, kp_dir, out_dir):
+            if compare(key, files, clips_dir, kp_dir, out_dir, args.theme):
                 made.append(f"compare_{key}")
             print()
 
@@ -384,7 +390,7 @@ def main() -> None:
         for i, lg in enumerate(langs):
             print(f"[station_{lg}] 啟動護理站 --demo"
                   f"（埠 {args.port + i}，語言 {lg}）")
-            if station(args.port + i, out_dir, args.timeout, lg):
+            if station(args.port + i, out_dir, args.timeout, lg, args.theme):
                 made.append(f"station_{lg}")
             print()
 
