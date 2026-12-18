@@ -94,4 +94,18 @@ results/events_*.jsonl
 # 錄好的 demo 影片與截圖素材，不進 git
 video/
 
+# demo 影片、截圖與進度清單，不進 git
 docs/demofile/
+
+# 放在 repo 根目錄的一次性工具與量測輸出，不進 git
+/apply_update.bat
+/qwen3_probe.py
+/qwen3_probe_result.json
+/套用說明.md
+
+# 任何位置的影片檔都不進 git（demo 錄影、輸出影片）
+*.mp4
+*.mov
+*.avi
+*.mkv
+*.webm

@@ -87,17 +87,21 @@ def line(ch="=") -> None:
     print(ch * 72)
 
 
-NOTE_VARIANTS = (("turns", "示範放在多輪對話"), ("inline", "示範寫在同一則訊息"))
+# 前兩種把規則關掉，量的是模型自己；第三種是護理站實際在用的（規則先、模型後）
+NOTE_VARIANTS = (("turns", "示範放在多輪對話"), ("inline", "示範寫在同一則訊息"),
+                 ("rules", "正式版：用語明確的段落由規則決定，其餘問模型"))
 
 
 def run_notes(client, rows) -> None:
     for variant, vname in NOTE_VARIANTS:
         line()
         print(f"A. 護理師補充文字分欄 · {vname}（一段一個請求，模型只回一個代號）")
+        R.NOTE_RULES = variant == "rules"
         for text, expect in NOTE_CASES:
             segs = R.split_note(text)
+            client.last = {}
             t0 = time.perf_counter()
-            r = R.classify_note(text, client, variant=variant)
+            r = R.classify_note(text, client, variant=None if variant == "rules" else variant)
             total = round(time.perf_counter() - t0, 2)
             tm = timing(client)
             got = r.get("labels") or ""
@@ -192,9 +196,36 @@ def main() -> None:
     ap.add_argument("--llm-model", default="auto")
     ap.add_argument("--task", choices=["all", "notes", "summary"], default="all")
     ap.add_argument("--out", default="results/llm_trial")
+    ap.add_argument("--text", action="append", default=None,
+                    help="只試你自己打的補充文字（可以給好幾次）。不跑內建案例，也不存檔")
     args = ap.parse_args()
 
     client = make_client(args)
+    if args.text:
+        # 跟護理站按「AI 分欄」走同一條路：同一個切段、同一組規則、同一份 prompt
+        for text in args.text:
+            client.last = {}
+            t0 = time.perf_counter()
+            r = R.classify_note(text, client)
+            total = round(time.perf_counter() - t0, 2)
+            tm = timing(client)
+            line("-")
+            print(f"補充：{text}")
+            print(f"切段：{' ｜ '.join(R.split_note(text))}")
+            print(f"模型原樣輸出：{tm.get('raw')!r}")
+            if r["status"] == "ok":
+                for k, zh in R.NOTE_FIELD_ZH.items():
+                    if r["fields"][k]:
+                        print(f"  {zh}：{r['fields'][k]}")
+            else:
+                print(f"✗ 沒有採用：{r['reason']}")
+            if r["status"] == "ok":
+                print("來源：" + "　".join(("規則" if b == "rule" else "模型") for b in r["by"]))
+            if r.get("by_model") == 0:
+                print(f"全部由規則決定，沒有呼叫模型｜整筆 {total} 秒")
+            else:
+                print(f"載入 {tm.get('load_s')} 秒｜生成 {tm.get('generate_s')} 秒（各段 {tm.get('each_s')}）｜整筆 {total} 秒")
+        return
     rows: list[dict] = []
     try:
         if args.task in ("all", "notes"):

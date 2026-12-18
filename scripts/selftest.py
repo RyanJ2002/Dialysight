@@ -2156,6 +2156,8 @@ def test_local_llm() -> bool:
     def seg_reply(system, user):
         return by_seg[user.rsplit("文字：", 1)[-1].split("\n")[0]]
 
+    # 先測模型這條路本身：把規則關掉，每一段都問模型
+    R.NOTE_RULES = False
     mk1 = H.MockLLMClient(seg_reply)
     r = R.classify_note(note, mk1)
     record("分欄成功", r["status"] == "ok" and r["fields"]["complaint"] == segs[0]
@@ -2171,6 +2173,27 @@ def test_local_llm() -> bool:
            and r["fields"]["other"] == segs[0] + "；" + segs[2], str(r.get("labels")))
     r = R.classify_note(note, mk1, variant="inline")
     record("另一種示範寫法（同一則訊息）也走得通", r["status"] == "ok" and r["labels"] == "SAR", "")
+    R.NOTE_RULES = True
+
+    # ★ 12/18 實機：「重新固定右手繃帶 病人主訴右手麻」整段被模型放進其他。
+    #   兩個原因各自補上：空白也切段；用語明確的段落由規則決定，不問模型。
+    hard = "重新固定右手繃帶 病人主訴右手麻"
+    record("中文字之間的空白也切段；英文單字之間不切 ★",
+           R.split_note(hard) == ["重新固定右手繃帶", "病人主訴右手麻"]
+           and R.split_note("Bed 07 已通知醫師") == ["Bed 07 已通知醫師"], " / ".join(R.split_note(hard)))
+    wrong = H.MockLLMClient(lambda s, u: "O")
+    r = R.classify_note(hard, wrong)
+    record("用語明確的段落由規則歸欄，完全沒呼叫模型 ★",
+           r["status"] == "ok" and r["labels"] == "AS" and len(wrong.calls) == 0
+           and r["by_rule"] == 2 and r["by_model"] == 0, str(r.get("labels")))
+    record("規則：處置後的變化、仍／還是 → 反應；認不出來的回 None 交給模型",
+           R.note_rule("固定後病人說比較不麻了") == "R" and R.note_rule("病人說還是有點麻") == "R"
+           and R.note_rule("之後重新確認管路位置") == "A" and R.note_rule("病人睡著翻身") is None
+           and R.note_rule("稍後再評估") is None, "")
+    mixed = H.MockLLMClient(lambda s, u: "O")
+    r = R.classify_note("已把被子拉開，病人睡著翻身", mixed)
+    record("規則認不出來的那一段才問模型",
+           r["status"] == "ok" and r["labels"] == "AO" and len(mixed.calls) == 1 and r["by"] == ["rule", "model"], str(r.get("by")))
     r = R.classify_note("。" * 3, H.MockLLMClient(lambda s, u: "S"))
     record("沒有內容 → 不呼叫模型", r["status"] == "fallback", r.get("reason", ""))
     mk = H.MockLLMClient(H.mock_reply)
@@ -2189,9 +2212,12 @@ def test_local_llm() -> bool:
         st.ingest({"type": "session_end", "bed": "Bed01", "session": "a1"}, 80, at=now)
         time.sleep(0.2)
         st.llm.calls.clear()
-        r = st.classify("a1", note)
-        record("還有床在監測 → 不分欄，而且完全沒呼叫 LLM ★",
+        r = st.classify("a1", "病人睡著翻身，蓋被子遮住手臂")       # 規則認不出來，要問模型
+        record("還有床在監測 → 要問模型的補充不分欄，而且完全沒呼叫 LLM ★",
                r["ok"] is False and r["status"] == "waiting" and not st.llm.calls, r.get("reason", "")[:30])
+        r = st.classify("a1", note)                              # 每一段都是規則認得的用語
+        record("還有床在監測 → 規則認得的補充照樣分欄，仍然沒呼叫 LLM ★",
+               r["ok"] is True and r["by_model"] == 0 and not st.llm.calls, str(r.get("labels")))
         st.ingest({"type": "session_end", "bed": "Bed02", "session": "a2"}, 80, at=now)
         time.sleep(0.3)
         r = st.classify("a1", note)

@@ -573,7 +573,8 @@ async function refresh(){
   const off = S.beds.filter(b => b.offline && !b.offline.acked);
   $("n-pending").textContent = (pend.length + off.length) || "";
   $("n-records").textContent = S.records_pending || "";
-  $("demo-tag").hidden = !S.demo;
+  $("demo-tag").hidden = !(S.demo || S.seeded);
+  if (S.seeded && !S.demo) $("demo-tag").textContent = "含示範資料";
   $("clock").textContent = new Date().toLocaleTimeString("zh-TW", {hour: "2-digit", minute: "2-digit", hour12: false});
   const nAct = pend.length + off.length;
   document.title = (nAct ? `(${nAct}) 待處理告警 · ` : "") + "DialySight 護理站";
@@ -719,7 +720,17 @@ function renderWard(){
     : `<span style="grid-column:1/-1;color:var(--muted)">這一班還沒有事件</span>`;
   renderDetail(beds.find(b => b.bed === selected));
 }
-function pick(bed){ selected = bed; renderWard(); }
+function pick(bed){ selected = bed; renderWard(); if (S.view && S.view.listening) viewBed(bed); }
+// 床邊畫面：只把床號告訴床邊主機，由它在自己的螢幕上開視窗。影像不經過護理站。
+async function viewBed(bed){
+  try { const r = await post("/api/view", {bed}); if (S.view) { S.view.bed = r.bed; } renderWard(); } catch (e) {}
+}
+function viewRow(b){
+  if (!S.view || !S.view.listening || !b.online || b.display === "ended") return "";
+  const on = S.view.bed === b.bed;
+  return `<div class="acts"><button class="btn grow${on ? " primary" : ""}" onclick="viewBed('${on ? "" : esc(b.bed)}')">${on ? "關閉床邊畫面" : "顯示床邊畫面"}</button></div>
+    <div class="hint">畫面開在床邊主機的螢幕上，影像不經過護理站</div>`;
+}
 
 function renderDetail(b){
   const I = bedInfo(b), p = b.pending, d = b.display;
@@ -757,6 +768,7 @@ function renderDetail(b){
         <div class="big" style="color:${I.bigC}">${I.big}<small>手臂偏離 · 門檻 ${num(S.enter)}</small></div>
       </div>
       ${acts}
+      ${viewRow(b)}
       ${trend ? `<div><div class="sub-h"><span>最近 15 分鐘</span><span>虛線 = 告警門檻</span></div>
         <div style="background:var(--soft2);border-radius:8px;height:110px">${sparkSVG(b.spark, I.color, 360, 110, true).replace("<svg ", '<svg style="width:100%;height:110px;display:block" ')}</div></div>` : ""}
       ${span ? `<div><div class="sub-h"><span>本次治療</span><span>${hm(b.start)} → 現在</span></div><div class="tl">${marks}</div></div>` : ""}
@@ -973,7 +985,7 @@ function noteBox(signed){
   if (r) {
     return `<div class="sec-t">AI 分欄結果 · 欄位裡是你打的原文，可以直接修改</div>` + NOTE_F.map(([k, zh]) =>
         `<div class="item" style="grid-template-columns:96px 1fr;align-items:center"><b>${zh}</b><input id="nf-${k}" data-no-i18n value="${esc(r.fields[k] || "")}" oninput="noteRes[cur].fields['${k}']=this.value" style="font:inherit;font-size:14px;border:1px solid var(--btn-line);border-radius:8px;padding:6px 10px;background:var(--card);color:var(--ink);width:100%"></div>`).join("")
-      + `<div style="display:flex;gap:8px;align-items:center;margin-top:8px"><button class="btn sm" onclick="noteClear()">取消分欄</button><span class="hint" data-no-i18n>${esc(r.model || "")} · ${(r.ms / 1000).toFixed(1)} s</span><span class="hint">模型只選欄位，沒有改寫任何字</span></div>`;
+      + `<div style="display:flex;gap:8px;align-items:center;margin-top:8px"><button class="btn sm" onclick="noteClear()">取消分欄</button><span class="hint" data-no-i18n>${r.by_rule != null ? `rules ${r.by_rule} · model ${r.by_model} · ` : ""}${esc(r.model || "")} · ${(r.ms / 1000).toFixed(1)} s</span><span class="hint">只選欄位，沒有改寫任何字</span></div>`;
   }
   if (!ai.available) return "";
   return `<div style="display:flex;gap:8px;align-items:center;margin-top:8px"><button class="btn sm" id="note-btn" onclick="noteSort()" ${noteBusy ? "disabled" : ""}>${noteBusy ? "AI 分欄中…" : "✦ AI 分欄"}</button><span class="hint">本地模型替每一段選欄位（主訴／處置／反應），字維持你打的原文</span></div>`;
@@ -986,7 +998,7 @@ async function noteSort(){
   noteBusy = true; noteRender();
   let r; try { r = await post("/api/records/classify", {session: id, text}); } catch { r = {ok: false, reason: "護理站沒有回應"}; }
   noteBusy = false;
-  if (r.ok) { noteRes[id] = {fields: r.fields, model: r.model, ms: r.ms, source: text}; supp[id] = true; if ($("s2")) $("s2").checked = true; }
+  if (r.ok) { noteRes[id] = {fields: r.fields, model: r.model, ms: r.ms, source: text, by_rule: r.by_rule, by_model: r.by_model}; supp[id] = true; if ($("s2")) $("s2").checked = true; }
   if (cur === id) { noteRender(); check(); }
   if (!r.ok) toast("沒有分欄，維持原文：" + (r.reason || ""));
 }
@@ -1020,7 +1032,7 @@ async function sign(){
   // 補充文字改過但沒有重新分欄時，以畫面上的欄位為準（欄位本身可以直接改）
   const nr = noteRes[cur];
   const body = nr ? {session: cur, text, nurse, actions: nr.fields.actions || "", complaint: nr.fields.complaint || "",
-                     response: nr.fields.response || "", other: nr.fields.other || "", sorted_by: nr.model || "LLM"}
+                     response: nr.fields.response || "", other: nr.fields.other || "", sorted_by: (nr.by_rule ? "rules" + (nr.by_model ? " + " : "") : "") + (nr.by_model || !nr.by_rule ? (nr.model || "LLM") : "")}
                   : {session: cur, text, actions: $("supp").value, nurse};
   const r = await post("/api/records/sign", body);
   if (!r.ok) { toast(r.error || "簽核失敗"); return; }
@@ -1123,9 +1135,11 @@ setInterval(refresh, 2000);
     "新告警時播放提示音（瀏覽器規定要先按一次才能出聲）": "Play a chime on new alerts (the browser needs one click before it can play sound)",
     "提示音：關": "Sound: off", "提示音：開": "Sound: on",
     "點一下換護理師（確認告警與簽核時會記下這個名字）": "Click to change nurse (this name is recorded when acknowledging and signing)",
-    "點這裡換人": "Click to switch", "示範資料": "Demo data",
+    "點這裡換人": "Click to switch", "示範資料": "Demo data", "含示範資料": "Includes sample data",
     "院內網路上只有床邊送來的文字": "Only text from the bedside crosses the hospital network",
     "院內網路 0 路影像": "0 video streams on the network", "連線中斷": "Connection lost",
+    "顯示床邊畫面": "Show bedside screen", "關閉床邊畫面": "Hide bedside screen",
+    "畫面開在床邊主機的螢幕上，影像不經過護理站": "Opens on the bedside box’s own screen. No video passes through the station.",
     "床位": "Bed", "點選床位查看詳情": "Select a bed for details", "選一床查看詳情": "Select a bed for details",
     "穩定": "Stable", "觀察中（只記錄）": "Watching (logged only)", "告警（需處理）": "Alert (needs action)",
     "無法判定（看不到）": "No reading (not visible)", "照護中（暫停通知）": "At bedside (alerts paused)",
@@ -1192,6 +1206,7 @@ setInterval(refresh, 2000);
     "AI 分欄結果 · 欄位裡是你打的原文，可以直接修改": "AI sort result · the fields hold your own words; edit them directly",
     "先在上面打補充內容": "Type your note above first",
     "模型只選欄位，沒有改寫任何字": "The model only picked fields; it rewrote nothing",
+    "只選欄位，沒有改寫任何字": "Fields only; nothing was rewritten",
     "UGen300 · Hailo-10H，不連外網": "UGen300 · Hailo-10H, no internet",
     "數字、告警時間、評價用語任一不符就退回範本": "Any mismatch in numbers, alert times or judgement words falls back to the template",
     "示範模式：簽核會寫入 results/nursing_records_demo.jsonl": "Demo mode: signing writes to results/nursing_records_demo.jsonl",

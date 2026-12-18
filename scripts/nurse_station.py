@@ -119,7 +119,10 @@ class Store:
         self.care_log: list[dict] = []
         self.started = time.time()
         self.enter = enter
+        # 「要看哪一床的床邊畫面」。只是一個床號：畫面由床邊主機自己開視窗顯示，影像不經過護理站。
+        self.view = {"bed": "", "seq": 0, "asked": 0.0}
         self.demo = False
+        self.seeded = False        # --seed：預先放了示範床次（畫面上要標出來）
         self.llm = llm
         # 這一班應該在線的床。沒設就只顯示送過心跳的床 ——
         # 那樣一台從沒開機的床邊主機在護理站上**根本不存在**，沒人會發現。
@@ -378,6 +381,20 @@ class Store:
             return state, online, paused
         return "normal", online, paused
 
+    def set_view(self, bed: str) -> dict:
+        with self.lock:
+            self.view["bed"] = bed if bed in self.beds else ""
+            self.view["seq"] += 1
+            return {"ok": True, "bed": self.view["bed"], "seq": self.view["seq"]}
+
+    def get_view(self, asked: bool = False) -> dict:
+        # asked=True：床邊主機來問的。記下時間，護理站頁面才知道有沒有床邊主機在聽。
+        with self.lock:
+            if asked:
+                self.view["asked"] = time.time()
+            return {"bed": self.view["bed"], "seq": self.view["seq"],
+                    "listening": time.time() - self.view["asked"] < 3.0}
+
     def snapshot(self) -> dict:
         with self.lock:
             now = time.time()
@@ -439,6 +456,8 @@ class Store:
                 "beds": beds,
                 "now": now,
                 "enter": self.enter,
+                "seeded": self.seeded,
+                "view": self.get_view(),
                 "escalate_after_s": ESCALATE_AFTER_S,
                 "expected": list(self.expected),
                 "records_pending": sum(1 for sid, s in self.sessions.items()
@@ -781,9 +800,11 @@ class Store:
             if sid not in self.sessions:
                 return {"ok": False, "status": "off", "reason": "找不到這個床次"}
         ok, why, _ = self.idle_for_ai()
-        if not ok:
+        # 還有床在監測時卡不能給模型用，但規則不需要卡：每一段都是規則認得的用語就照樣分欄，
+        # 有任何一段要問模型才請護理師等。
+        r = classify_note(text, self.llm, allow_model=ok)
+        if not ok and r["status"] != "ok":
             return {"ok": False, "status": "waiting", "reason": why}
-        r = classify_note(text, self.llm)
         with self.lock:
             # 紀錄檔只留結果與耗時，不留護理師打的原文
             self._log({"type": "llm_note", "session": sid, "status": r["status"],
@@ -882,6 +903,8 @@ class Handler(BaseHTTPRequestHandler):
             self._json(s.handover_ai(str(body.get("lang") or "zh")))
         elif path == "/api/pause":
             self._json(s.pause(str(body.get("bed")), body.get("minutes", 10), nurse))
+        elif path == "/api/view":
+            self._json(s.set_view(str(body.get("bed") or "")[:40]))
         elif path == "/api/resume":
             self._json(s.resume(str(body.get("bed"))))
         elif path == "/api/records/regen":
@@ -910,6 +933,8 @@ class Handler(BaseHTTPRequestHandler):
             self._json(s.snapshot())
         elif path == "/api/events":
             self._json(s.event_log())
+        elif path == "/api/view":
+            self._json(s.get_view(asked=True))
         elif path == "/api/handover":
             self._json(s.handover())
         elif path == "/api/report":
@@ -951,6 +976,9 @@ def main() -> None:
                          "也可以用環境變數 DIALYSIGHT_BEDS")
     ap.add_argument("--demo", action="store_true",
                     help="模擬 8 床與幾份已結束的床次，沒有床邊主機也能操作")
+    ap.add_argument("--seed", action="store_true",
+                    help="現場 demo 用：照常收真的床邊資料，另外預先放四份已結束的示範床次"
+                         "（Bed05～Bed08，含事件與待簽核紀錄）。畫面上會標「含示範資料」")
     ap.add_argument("--llm", metavar="hailo|mock|URL",
                     help="選用：本地 LLM。hailo = 用 Hailo GenAI Python 介面直接在 UGen300 上跑"
                          "（不需要 hailo-ollama）；mock = 假模型，沒有卡時排練用；"
@@ -962,7 +990,7 @@ def main() -> None:
     args = ap.parse_args()
 
     log, records = Path(args.log), Path(args.records)
-    if args.demo:                                   # 示範資料不要寫進正式紀錄
+    if args.demo or args.seed:                      # 示範資料不要寫進正式紀錄
         if args.log == ap.get_default("log"):
             log = log.with_name("nurse_station_demo.jsonl")
         if args.records == ap.get_default("records"):
@@ -988,6 +1016,9 @@ def main() -> None:
     if args.demo:
         from src.station.demo import start_demo
         start_demo(store)
+    elif args.seed:
+        from src.station.demo import seed_sample
+        seed_sample(store)
 
     ips = lan_ips()
     line = "-" * 64

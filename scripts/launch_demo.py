@@ -73,6 +73,10 @@ def main() -> None:
     ap.add_argument("--port", type=int, default=8420)
     ap.add_argument("--config", default="config/default.yaml")
     ap.add_argument("--no-browser", action="store_true")
+    ap.add_argument("--seed", action="store_true",
+                    help="護理站預先放四份已結束的示範床次（Bed05～Bed08），現場可以直接示範紀錄頁")
+    ap.add_argument("--layout", choices=["auto", "grid", "windows", "click"], default="click",
+                    help="click（預設）= 在護理站點哪一床才跳出那一床的床邊畫面；grid = 全部拼成一個視窗一直顯示")
     args = ap.parse_args()
 
     backend = "replay" if args.no_card else "hailo"
@@ -126,6 +130,8 @@ def main() -> None:
     py = sys.executable
     station = [py, "scripts/nurse_station.py", "--port", str(args.port),
                "--beds", ",".join(s["bed"] for s in specs)]
+    if args.seed:
+        station += ["--seed"]
     if llm != "off":
         station += ["--llm", llm]
         if llm == "hailo":
@@ -145,7 +151,7 @@ def main() -> None:
         webbrowser.open(f"http://localhost:{args.port}/?lang=en&theme=day")
 
     bedside = [py, "scripts/demo_multibed.py", "--backend", backend, "--beds", args.beds,
-               "--speed", str(args.speed), "--config", args.config]
+               "--speed", str(args.speed), "--config", args.config, "--layout", args.layout]
     proc = spawn("DialySight Bedside", bedside, keep_open=True)
     print("  ✓ 床邊程式已啟動")
     print()

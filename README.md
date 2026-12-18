@@ -132,9 +132,10 @@ incremental updates.
 
 **No LLM in the alarm path.** Alarms must be reproducible and auditable: the same input gives
 the same alarm, every time. One optional exception, outside the alarm path: a small language
-model on the card can smooth the *wording* of an end-of-session record draft. It is off by
-default, and a draft that changes any number falls back to the template — see
-`src/station/records.py`. It has not been tested running alongside pose on the card.
+model on the same card (Qwen3-1.7B through the Hailo GenAI Python API, `--llm hailo`) does two
+things for the session record — see "On-device language model" below. It is off unless the
+station is started with `--llm`, and it only gets the card after every bed has ended its
+session: monitoring comes first, and the two never run at the same time.
 
 ### Dual channel
 
@@ -254,7 +255,7 @@ pip install -r requirements.txt
 python scripts/selftest.py
 ```
 
-`selftest.py` runs **256 checks** and needs nothing but Python and the requirements — the one
+`selftest.py` runs **261 checks** and needs nothing but Python and the requirements — the one
 check that needs a Hailo card is skipped on machines without one. It exercises the sliding
 windows, both channels, the fusion layer, subject selection, bleeding discrimination, payload
 validation, the cause classifier, the 2-D arm feature, device/model sharing, input throttling,
@@ -300,7 +301,39 @@ python scripts/calibrate_luma.py --dark data/clips/clip4_lowlight2.mp4 \
 # Watch it run
 python scripts/run_demo.py --video data/clips/demo.mp4 --backend hailo --show
 python scripts/nurse_station.py --port 8420                 # http://localhost:8420
+
+# One command: nurse station + bedside + browser
+python demo.py                  # four clips as four beds on one card; click a bed on the station to open its bedside view
+python demo.py single           # one bed, demo.mp4
+python demo.py grid             # keep all bedside views open in one 2×2 window instead
+python demo.py nocard           # no accelerator: replays keypoint dumps, mock language model
 ```
+
+Both screens start in English with the light theme. Bedside window: **L** switches language,
+**N** steps the brightness, **Q** quits. Nurse station: language and brightness buttons, top right.
+
+When a bed is clicked, the station sends the bedside box one bed id and nothing else; the box opens the
+window on its own screen. No frame goes to the station or onto the network — on the demo PC both
+simply share one machine.
+
+### On-device language model
+
+Started with `python scripts/nurse_station.py --llm hailo` (or through `demo.py`). Two uses, both
+after the alarm has already been raised and logged:
+
+| Use | What the model sees | What can reach the record |
+|---|---|---|
+| **Sorting the nurse's note** | One phrase of the nurse's free text at a time. Phrases with explicit wording are placed by keyword rules first; the model only gets the phrases the rules cannot place | Nothing the model wrote: it answers with one letter (complaint / action / response / other) and the field holds the nurse's own words. Editable before sign-off |
+| **Two-sentence session summary** | Facts the code has already counted (alert times, durations, acknowledgements, watch count, unreliable minutes) | The model's sentences, only if every number and every alert time matches the event log; otherwise the template is used |
+
+The check is on the language model's wording, not on the pose model. The summary adds no
+information beyond the facts it is given.
+
+Measured on UGen300, one run per case, on test cases we wrote ourselves
+(`python scripts/try_llm.py --llm hailo`, results in `results/llm_trial/`):
+model load about 7.0 s; note sorting by the model alone 14 of 19 phrases in the intended field,
+2.08 s per phrase (the rules were added because of this result);
+session summary 3 of 3 cases passed the check, 8.4–25.1 s to generate.
 
 **Step-by-step operating guide (Chinese)** — bedside screen, nurse station, record sign-off,
 `--demo` mode and the optional on-card language model: [docs/USAGE.md](docs/USAGE.md).
@@ -343,14 +376,15 @@ src/
   report.py                 template-based session record (no LLM)
   visualize.py              OpenCV compositing — bedside UI + side-by-side comparison
   station/dashboard.html    nurse-station UI: beds, events, record sign-off (zero imagery)
-  station/records.py        end-of-treatment draft + fact check (optional LLM rewrite, gated)
+  station/records.py        end-of-treatment draft + fact check, note sorting, gated LLM summary
+  station/hailo_llm.py      Qwen3 on the card through the Hailo GenAI Python API
   station/demo.py           `--demo` bed simulator (real payload format)
 config/
   default.yaml              experiment group — the shipping configuration
   baseline.yaml             control group — see "How the control group is defined"
   webcam.yaml               try it right now with a laptop camera
 scripts/
-  selftest.py               ★ 256 checks, no footage and no hardware required
+  selftest.py               ★ 261 checks, no footage and no hardware required
   verify_equivalence.py     ★ CPU vs UGen300 at three layers: keypoints, features, events
   run_clips.py              ★ every clip, one table, identical settings
   bench_streams.py          ★ multi-stream throughput, sweep and sustained
@@ -361,6 +395,10 @@ scripts/
   plot_feature.py           feature diagnostics + three go/no-go checks
   run_comparison.py         side-by-side comparison video
   run_demo.py               full pipeline + bedside render
+  demo_multibed.py          several clips as several beds: one process, one shared card
+  launch_demo.py            preflight + station + bedside + browser (`demo.py` is the short form)
+  try_llm.py                on-device language model trial: raw output, verdict, seconds
+  record_demo.py            screen recording + periodic screenshots into docs/demofile/
   run_experiment.py         batch replay over pre-dumped keypoints
   nurse_station.py          HTTP collector + overview page
   benchmark.py              latency, FPS, CPU and memory

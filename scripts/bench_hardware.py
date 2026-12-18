@@ -160,6 +160,10 @@ class DeviceReader:
         self.tried: list[str] = []
         self.note: str | None = None
         self.attrs: dict[str, list[str]] = {}
+        # ★ get_physical_devices() 回來的 Device 物件要有人拿著。12/18 實機：只留 .control 的話，
+        #   bind() 一結束 Device 就被回收並釋放，之後每一次讀溫度都是
+        #   「The device in use has been released」→ 整輪 thermal 的溫度欄都是空的。
+        self._devs: list = []
 
     def bind(self) -> "DeviceReader":
         try:
@@ -178,6 +182,7 @@ class DeviceReader:
         if callable(fn):
             try:
                 devs = list(fn() or [])
+                self._devs = devs
             except Exception as e:
                 self.tried.append(f"vdevice.get_physical_devices: "
                                   f"{type(e).__name__}: {e}"[:160])

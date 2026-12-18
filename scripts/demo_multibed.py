@@ -131,6 +131,47 @@ def station_up(cfg: dict) -> tuple[bool, str]:
         return False, url
 
 
+class ViewFollower(threading.Thread):
+    # 護理站上點了哪一床，就顯示那一床的床邊畫面。
+    # 這裡只向護理站問「現在要看哪一床」（一個床號），畫面在這個行程自己的視窗裡畫，
+    # 影像不經過護理站，也不經過網路。
+    def __init__(self, station_url: str, stop: threading.Event):
+        super().__init__(daemon=True)
+        u = urlparse(station_url)
+        self.url = f"{u.scheme}://{u.netloc}/api/view"
+        self.stop = stop
+        self.lock = threading.Lock()
+        self.bed, self.seq = "", 0
+
+    def get(self) -> tuple[str, int]:
+        with self.lock:
+            return self.bed, self.seq
+
+    def run(self) -> None:
+        import json
+        from urllib.request import urlopen
+        while not self.stop.is_set():
+            try:
+                with urlopen(self.url, timeout=1.5) as r:
+                    d = json.loads(r.read().decode("utf-8"))
+                with self.lock:
+                    self.bed, self.seq = str(d.get("bed") or ""), int(d.get("seq") or 0)
+            except Exception:
+                pass                       # 護理站暫時沒回：維持現狀，下一輪再問
+            self.stop.wait(0.3)
+
+    def close(self) -> None:
+        # 使用者直接關掉視窗時，讓護理站上的按鈕狀態跟著回來
+        import json
+        from urllib.request import Request, urlopen
+        try:
+            req = Request(self.url, data=json.dumps({"bed": ""}).encode("utf-8"),
+                          headers={"Content-Type": "application/json"})
+            urlopen(req, timeout=1.5).close()
+        except Exception:
+            pass
+
+
 class Bed(threading.Thread):
     def __init__(self, spec: dict, cfg: dict, source, fps: float, speed: float,
                  stop: threading.Event, theme: str | None):
@@ -225,9 +266,11 @@ def main() -> None:
     ap.add_argument("--theme", choices=["light", "day", "dim", "night"], default=None)
     ap.add_argument("--win", default=None,
                     help="每一床畫面的大小。預設：分開視窗 800x450，拼成一個視窗時每格 640x360")
-    ap.add_argument("--layout", choices=["auto", "grid", "windows"], default="auto",
+    ap.add_argument("--layout", choices=["auto", "grid", "windows", "click"], default="auto",
                     help="grid = 全部拼在一個視窗（每列兩床）；windows = 一床一個視窗；"
-                         "auto = 超過兩床就用 grid")
+                         "auto = 超過兩床就用 grid；"
+                         "click = 平常不開視窗，在護理站點哪一床才跳出那一床的畫面")
+    ap.add_argument("--pos", default="10,10", help="click 模式視窗第一次出現的位置 X,Y（之後記住你拖到哪裡）")
     ap.add_argument("--no-window", action="store_true", help="不開任何視窗（只送護理站）")
     ap.add_argument("--no-require-station", action="store_true",
                     help="護理站沒開也照跑（預設會拒絕啟動）")
@@ -286,7 +329,15 @@ def main() -> None:
     windows = {}
     grid = None
     use_grid = args.layout == "grid" or (args.layout == "auto" and len(shown) > 2)
-    if shown:
+    follower = None
+    if args.layout == "click" and shown:
+        if not (ok and url):
+            raise SystemExit("--layout click 要護理站開著才有得點。先啟動護理站。")
+        follower = ViewFollower(url, stop)
+        follower.start()
+        w, h = (int(x) for x in (args.win or "960x540").lower().split("x"))
+        print("  床邊畫面平常不顯示：在護理站點一床（或按「Show bedside screen」）才會跳出來")
+    elif shown:
         import cv2
         from src.visualize import PreviewWindow
         w, h = (int(x) for x in (args.win or ("640x360" if use_grid else "800x450")).lower().split("x"))
@@ -313,8 +364,75 @@ def main() -> None:
 
     try:
         last_print = 0.0
+        VIEW = "DialySight Bedside"
+        view_open, view_bed, dismissed = False, "", -1
+        view_pos = [int(x) for x in args.pos.split(",")]
+        view_size, frame_off = [w, h] if follower else [0, 0], None
+        by_bed = {b.spec["bed"]: b for b in shown}
         while any(b.is_alive() for b in beds):
-            if shown:
+            if follower is not None:
+                import cv2
+                from src.visualize import fit_preview
+                want, seq = follower.get()
+                if want not in by_bed or seq == dismissed:
+                    want = ""
+                if view_open:
+                    # 記住視窗現在在哪、多大：下次跳出來在同一個地方
+                    try:
+                        gone = cv2.getWindowProperty(VIEW, cv2.WND_PROP_VISIBLE) < 1
+                    except cv2.error:
+                        gone = True
+                    if not gone:
+                        try:
+                            x, y, ww, hh = cv2.getWindowImageRect(VIEW)
+                            if ww > 0 and hh > 0:
+                                if frame_off is None:
+                                    frame_off = (x - view_pos[0], y - view_pos[1])
+                                view_pos = [x - frame_off[0], y - frame_off[1]]
+                                view_size = [ww, hh]
+                        except cv2.error:
+                            pass
+                    if gone and want:              # 使用者按了視窗的 X
+                        dismissed, want = seq, ""
+                        follower.close()
+                    if not want:
+                        try:
+                            cv2.destroyWindow(VIEW)
+                        except cv2.error:
+                            pass
+                        cv2.waitKey(1)
+                        view_open, view_bed = False, ""
+                if want:
+                    with by_bed[want].lock:
+                        canvas = by_bed[want].canvas
+                    if canvas is not None:
+                        if not view_open:
+                            cv2.namedWindow(VIEW, cv2.WINDOW_NORMAL | getattr(cv2, "WINDOW_FREERATIO", 0))
+                            cv2.resizeWindow(VIEW, view_size[0], view_size[1])
+                            cv2.moveWindow(VIEW, view_pos[0], view_pos[1])
+                            try:
+                                cv2.setWindowProperty(VIEW, cv2.WND_PROP_TOPMOST, 1)   # 跳到最上層，不會被瀏覽器蓋住
+                            except Exception:
+                                pass
+                            view_open = True
+                        if want != view_bed:
+                            view_bed = want
+                            try:
+                                cv2.setWindowTitle(VIEW, f"DialySight {bed_label(want)}")
+                            except Exception:
+                                pass
+                        cv2.imshow(VIEW, fit_preview(canvas, tuple(view_size)))
+                key = (cv2.waitKey(30) & 0xFF) if view_open else 255
+                if not view_open:
+                    time.sleep(0.05)
+                if key in (ord("q"), ord("Q"), 27) and view_open:      # Q 或 Esc：只關這個視窗，監測照跑
+                    dismissed = seq
+                    follower.close()
+                elif key in (ord("l"), ord("L"), ord("n"), ord("N")):
+                    for b in shown:
+                        with b.lock:
+                            b.keys.append(chr(key).lower())
+            elif shown:
                 import cv2
                 frames = []
                 for b in shown:

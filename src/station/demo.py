@@ -149,8 +149,10 @@ BEDS = [
 ]
 
 
-def _seed_sessions(store) -> None:
+def _seed_sessions(store, sample: bool = False) -> None:
     """預先放幾份已結束的床次（紀錄整理頁用），含 Bed07 之前三次治療供比較。"""
+    # sample=True：給 --seed 用。床號避開現場在跑的 Bed01～Bed04，事件也放進本班事件列表，
+    # 讓事件頁、紀錄頁一打開就有東西。這些全部是示範資料，畫面上會標出來。
     now = time.time()
 
     def make(bed, end_ago_min, dur_s, alerts=(), watch=(), unrel=(), dismissed=0,
@@ -170,6 +172,10 @@ def _seed_sessions(store) -> None:
                 "_seen": start + off, "eid": store._eid,
                 **({"ack_by": ack_by, "ack_after_s": ack_after} if ack_by else {}),
             })
+        if sample:
+            for e in events:
+                store.events.appendleft(e)
+                store.n_events += 1
         store.sessions[sid] = {
             "session": sid, "bed": bed, "first": start, "last": end, "events": events,
             "end": {"v": 1, "type": "session_end", "bed": bed, "session": sid,
@@ -194,6 +200,21 @@ def _seed_sessions(store) -> None:
                 "generated_by": draft["meta"]["method"],
             }
 
+    if sample:
+        make("Bed08", 95, 14400, signed_by="護理師 B")
+        make("Bed06", 41, 14100, unrel=[(5200, 1320)], watch=[(2400, 6, 0.12)], dismissed=1)
+        make("Bed05", 27, 14700,
+             alerts=[(6480, "slow", 0.19, 22.0, "護理師 A", 31),
+                     (10500, "fast", 0.31, 0.8, "護理師 A", 18)],
+             watch=[(2400, 6, 0.12), (6900, 6, 0.13)], dismissed=2)
+        make("Bed07", 12, 14520,
+             alerts=[(7860, "slow", 0.21, 18.0, "護理師 A", 42)],
+             watch=[(1320, 4, 0.11), (6300, 6, 0.12)], unrel=[(4260, 180)],
+             dismissed=2, glitch=1)
+        store.events = type(store.events)(sorted(store.events, key=lambda e: -e["_seen"]),
+                                          maxlen=store.events.maxlen)
+        return
+
     day = 86400
     make("Bed07", 14 * day / 60, 14400, watch=[(5400, 6, 0.12)], dismissed=1,
          signed_by="護理師 A")
@@ -208,6 +229,12 @@ def _seed_sessions(store) -> None:
          alerts=[(7860, "slow", 0.21, 18.0, "護理師 A", 42)],
          watch=[(1320, 4, 0.11), (6300, 6, 0.12)], unrel=[(4260, 180)],
          dismissed=2, glitch=1)
+
+
+def seed_sample(store) -> None:
+    # 護理站 --seed：現場照常收真的床邊資料，另外預先放四份已結束的示範床次（Bed05～Bed08）
+    store.seeded = True
+    _seed_sessions(store, sample=True)
 
 
 def start_demo(store) -> threading.Thread:

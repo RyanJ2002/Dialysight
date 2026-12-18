@@ -700,7 +700,8 @@ NOTE_SHOTS = (
 )
 # turns = 示範放在多輪對話裡（user 問、assistant 答）；inline = 示範全部寫在同一則 user 裡
 NOTE_VARIANT = "turns"
-_NOTE_SPLIT = re.compile(r"[，,。；;！!？?\n]+")
+# 標點，或兩個中文字之間的空白（護理師常用空白代替逗號）。英文單字之間的空白不切。
+_NOTE_SPLIT = re.compile(r"[，,。；;！!？?\n]+|(?<=[\u4e00-\u9fff])[ \t\u3000]+(?=[\u4e00-\u9fff])")
 
 
 def split_note(text: str) -> list[str]:
@@ -748,6 +749,31 @@ def _ask_many(client, requests: list, max_tokens: int, wait_s: float,
             time.sleep(step_s)
 
 
+# ---- 用語明確的段落由規則決定，其餘才問模型 ----
+# 12/18 實機：同一種句子換一個名詞（膠帶 → 繃帶），模型的答案就從處置變成其他。
+# 有明確用語的段落不該靠運氣，所以先過這幾條規則；規則認不出來的才交給模型。
+# 規則只看字面，寫得保守：寧可認不出來交給模型，也不要硬猜。
+NOTE_RULES = True
+_RULE_LEAD = re.compile(r"^(之後|然後|接著|隨後|並且|並|再)")
+_RULE_AFTER = re.compile(r"之後|後")
+_RULE_STATE = re.compile(r"比較|改善|緩解|減輕|好轉|不麻|不痛|沒有再|未再|不再|恢復|消失")
+_RULE_STILL = re.compile(r"仍|還是|依然|依舊")
+_RULE_ACT = re.compile(r"^(已|重新|協助|給予|通知|更換|調整|檢查|固定|加強|請病人|移除|拉開|確認|衛教)")
+_RULE_SAY = re.compile(r"(病人|病患|個案|家屬)(主訴|自述|說|表示|抱怨|覺得|反映|反應)|^主訴")
+
+
+def note_rule(segment: str) -> Optional[str]:
+    # 一段文字有明確用語時回代號，否則回 None（交給模型）。
+    seg = segment.strip()
+    if (_RULE_AFTER.search(seg) and _RULE_STATE.search(seg)) or _RULE_STILL.search(seg):
+        return "R"                      # 處置之後的變化，或「仍／還是」
+    if _RULE_ACT.search(_RULE_LEAD.sub("", seg)):
+        return "A"                      # 以處置動詞開頭
+    if _RULE_SAY.search(seg):
+        return "S"                      # 病人或家屬說的話
+    return None
+
+
 def note_fields(segments: list[str], labels: str) -> dict:
     """依代號把原文歸到四個欄位。同一欄的多段用「；」接起來。"""
     fields = {k: [] for k in NOTE_FIELD_ZH}
@@ -757,7 +783,7 @@ def note_fields(segments: list[str], labels: str) -> dict:
 
 
 def classify_note(text: str, client, wait_s: float = 30.0,
-                  variant: Optional[str] = None) -> dict:
+                  variant: Optional[str] = None, allow_model: bool = True) -> dict:
     """請 LLM 替補充文字分欄。回傳 {status: ok|fallback, segments, fields, reason, model, ms}。
 
     一段一個請求。某一段的回答不是合法代號時，那一段放進「其他」並記在 unsure；
@@ -775,18 +801,29 @@ def classify_note(text: str, client, wait_s: float = 30.0,
         return out("fallback", reason="沒有可以整理的文字")
     if len(text) > NOTE_MAX_CHARS or len(segments) > NOTE_MAX_SEGMENTS:
         return out("fallback", reason=f"補充文字太長（{len(segments)} 段），請手動分欄")
-    try:
-        client.resolve_model()
-        raws = _ask_many(client, [note_request(seg, variant) for seg in segments], 4, wait_s)
-    except Exception as e:                               # noqa: BLE001 — 任何失敗都維持原文
-        return out("fallback", reason=str(e) or type(e).__name__)
-    parsed = [parse_note_label(_THINK.sub("", r)) for r in raws]
+    ruled = [note_rule(seg) if NOTE_RULES else None for seg in segments]
+    ask = [i for i, lab in enumerate(ruled) if lab is None]
+    raws: list[str] = []
+    if ask and not allow_model:
+        # 卡還在監測用：有段落要問模型就整筆先不做（呼叫端會請護理師等）
+        return out("fallback", reason="有段落需要模型判斷，但現在不能用模型")
+    if ask:
+        try:
+            client.resolve_model()
+            raws = _ask_many(client, [note_request(segments[i], variant) for i in ask], 4, wait_s)
+        except Exception as e:                           # noqa: BLE001 — 任何失敗都維持原文
+            return out("fallback", reason=str(e) or type(e).__name__)
+    parsed = list(ruled)
+    for i, r in zip(ask, raws):
+        parsed[i] = parse_note_label(_THINK.sub("", r))
     unsure = [i for i, lab in enumerate(parsed) if lab is None]
     if len(unsure) == len(segments):
         return out("fallback", raw=[r[:40] for r in raws],
                    reason="模型的回答不是分類代號，沒有採用")
     labels = "".join(lab or "O" for lab in parsed)
-    return out("ok", labels=labels, unsure=unsure,
-               segments=[{"text": seg, "label": lab, "field": NOTE_LABELS[lab]}
-                         for seg, lab in zip(segments, labels)],
+    by = ["rule" if lab is not None else "model" for lab in ruled]
+    return out("ok", labels=labels, unsure=unsure, by=by,
+               by_rule=by.count("rule"), by_model=by.count("model"),
+               segments=[{"text": seg, "label": lab, "field": NOTE_LABELS[lab], "by": b}
+                         for seg, lab, b in zip(segments, labels, by)],
                fields=note_fields(segments, labels))
